@@ -162,6 +162,7 @@ local function Read()
     return
   end
   startT, endT = startMS / 1000, endMS / 1000
+  timerAt = 0
   if holder.spell then holder.spell:SetText(issecret(name) and "" or name) end
   Paint()
   holder:Show()

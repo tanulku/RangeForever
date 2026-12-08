@@ -3,7 +3,7 @@
 Shows the range to your target above your character, for WoW Forever (Interface 16001).
 
 ## What you see
-- **A counting number**, for example `47 yd`, that follows the distance as you or the target move. Addons can only ask the game "is this in range of X?", so Range Forever checks a set of edges (your own spells, range-check items and the two interact distances) about 30 times a second. Each time the target crosses an edge the exact distance is known, and between edges an estimator carries the number on from your speed, the target's speed and your position.
+- **A counting number**, for example `47 yd`, that follows the distance as you or the target move. Addons can only ask the game "is this in range of X?", so Range Forever checks a set of edges (your own spells, range-check items and the two interact distances) 10 times a second. Each time the target crosses an edge the exact distance is known, and between edges an estimator carries the number on from your speed, the target's speed and your position.
 - A new target far away shows a lower bound such as `50+ yd` until it crosses its first edge, then counts. If its range bracket is 10 yards wide or less, it shows the middle straight away. `99+` means 99 yards or more.
 - Switching back to a target you had in the last 60 seconds resumes its number straight away, even if you moved in the meantime. The remembered distance is checked against the live range checks first and dropped if it no longer fits.
 - On Forever there are no range checks between about 50 yards and 100 yards (for a hunter, Sniper Shot and Hunter's Mark), so a target standing in that gap stays at `50+` until one of you moves across the 50-yard edge.
@@ -67,4 +67,4 @@ Extract the `RangeForever` folder into `World of Warcraft/_forever_/Interface/Ad
 For development, symlink this folder into the same `AddOns` folder instead.
 
 ## Credits
-The range-step idea, the interact distances and the distance estimator (`Estimator.lua`, included unchanged with its MIT notice) come from Good Range by Andrii Zolotarenko (MIT, CurseForge project 1740353). The range-check item IDs come from LibRangeCheck-3.0 (MIT).
+The range-step idea, the interact distances and the distance estimator (`Estimator.lua`, adapted, with its MIT notice) come from Good Range by Andrii Zolotarenko (MIT, CurseForge project 1740353). The range-check item IDs come from LibRangeCheck-3.0 (MIT).

@@ -1,6 +1,6 @@
 -- RangeForever - Target distance display
 -- A whole-yard number above your character that counts up and down as the distance changes.
--- About 30 times a second the range checks give a bracket [lo, hi]; the estimator (Estimator.lua)
+-- Ten times a second the range checks give a bracket [lo, hi]; the estimator (Estimator.lua)
 -- turns the stream of brackets, your speed, the target's speed and your position into a distance,
 -- and the number glides to it every frame. Coloured from the game's own range answers: blue in
 -- melee range, red in your shots' dead zone, green where your normal shots reach, gold where
@@ -74,8 +74,9 @@ end
 -- turned or moved while you looked elsewhere, so its motion and old bracket are dropped and the
 -- distance is checked against the live bracket on the next tick (validating).
 local function Recall(guid)
+  local now = GetTime()
   for g, m in pairs(memory) do
-    if clock - m.at > MEMORY_TTL then memory[g] = nil end
+    if now - m.at > MEMORY_TTL then memory[g] = nil end
   end
   local m = guid and memory[guid]
   if not m then return ns.Estimator.new(), false end
@@ -146,7 +147,8 @@ local function Position()
 end
 
 local function Tick(dt)
-  clock = clock + dt
+  -- Real time, so a remembered or paused estimate ages while the counter is hidden.
+  clock = GetTime()
   local lo, hi, state = ns.Range:Measure("target")
   local pickId = ns.db.icon ~= "off" and ns.Priority:Pick(Ready, state, UnitCanAttack("player", "target"))
   if not pickId then
@@ -313,14 +315,13 @@ local function Wanted()
   return true
 end
 
--- Shows or hides the counter without restarting the count (combat start / end, settings).
+-- Shows or hides the counter (combat start / end, settings). Coming back, the estimate resumes
+-- like a target you switch back to: its motion is dropped and it is checked against the live bracket.
 function D:UpdateVisibility()
   if not frame then Build() end
   local show = Wanted()
   if show and not frame:IsShown() then
-    frame:Show()
-    Tick(0)
-    Draw(1)
+    self:Refresh()
   elseif not show then
     frame:Hide()
   end
