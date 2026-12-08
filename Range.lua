@@ -31,6 +31,9 @@ local rangesAt = -math.huge
 -- so a tick doesn't allocate a table for every check.
 local plain, mins, attacks, ties = {}, {}, {}, {}
 local pools = { plain = {}, mins = {}, attacks = {} }
+-- Shots with a minimum range and the same reach answer alike (a hunter's 8-35 yd shots), so each
+-- reach is checked once per tick; keyed by min * 1024 + max.
+local shared = {}
 local function Add(list, pool, a, b, c, d)
   local n = #list + 1
   local e = pool[n]
@@ -218,6 +221,7 @@ function R:Measure(unit, wantDetail)
   wipe(plain)
   wipe(mins)
   wipe(attacks)   -- { id, min, max, inRange } for enemy attacks with a real range
+  wipe(shared)
   local detail = wantDetail and {} or nil
   local answered, meleeIn, helpIn = false, false, false
 
@@ -245,7 +249,17 @@ function R:Measure(unit, wantDetail)
     if (hostile and sp.harm) or (not hostile and sp.help) then
       local mn, mx = sp.mn, sp.mx
       if mx <= MAX_STEP then
-        local v = Bool(C_Spell.IsSpellInRange(sp.id, unit))
+        local v
+        if mn > 0 then
+          local key = mn * 1024 + mx
+          v = shared[key]
+          if v == nil then
+            v = Bool(C_Spell.IsSpellInRange(sp.id, unit))
+            shared[key] = v
+          end
+        else
+          v = Bool(C_Spell.IsSpellInRange(sp.id, unit))
+        end
         local melee = mx == 0
         if melee then mx = MELEE end
         if v ~= nil then

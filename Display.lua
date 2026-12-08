@@ -93,13 +93,18 @@ end
 -- (cdLen), or the spell's base cooldown.
 local castAt, cdLen = {}, {}
 
+-- Spell names by ID (they never change), so the cooldown check doesn't look them up every tick.
+local names = {}
 local function SpellName(id)
-  local name = C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+  local name = names[id]
+  if name then return name end
+  name = C_Spell.GetSpellName and C_Spell.GetSpellName(id)
   if name == nil or issecret(name) then
     local info = C_Spell.GetSpellInfo(id)
     name = info and info.name
   end
   if name == nil or issecret(name) then return nil end
+  names[id] = name
   return name
 end
 
