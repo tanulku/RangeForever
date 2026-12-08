@@ -3,6 +3,7 @@
 ## Notes: Range tools for WoW Forever.
 ## Author: tanulku
 ## Version: @project-version@
+## X-Curse-Project-ID: 1860360
 ## SavedVariables: RangeForeverDB
 ## SavedVariablesPerCharacter: RangeForeverCharDB
 ## IconTexture: Interface\AddOns\RangeForever\Media\icon
