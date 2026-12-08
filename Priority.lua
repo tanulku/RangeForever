@@ -1,0 +1,149 @@
+-- RangeForever - Ready-icon slots (per character)
+-- Up to 6 spells you drag in from your spellbook or action bars, in priority order. The icon
+-- shows the first one you can use on your target right now: in range, off cooldown, usable
+-- (mana, rage, form) and the right kind of target. Works for any class and any spell.
+-- Saved in RangeForeverCharDB.slots as { [1..6] = { name = ..., id = ... } }; the name finds
+-- the rank you know now, the ID is the fallback.
+
+local ADDON, ns = ...
+
+local P = {}
+ns.Priority = P
+
+P.MAX = 6
+
+local issecret = issecretvalue or function() return false end
+
+local function Slots()
+  RangeForeverCharDB = RangeForeverCharDB or {}
+  RangeForeverCharDB.priority = nil   -- the old ordered list, replaced by the slots
+  if not RangeForeverCharDB.slots then
+    RangeForeverCharDB.slots = {}
+    P:Reset()
+  end
+  return RangeForeverCharDB.slots
+end
+
+local function Clean(v)
+  if v == nil or issecret(v) then return nil end
+  return v
+end
+
+-- The spell ID to use for a slot: the rank you know by name, else the stored ID. Cached per slot
+-- (keyed by the slot table, so a swap keeps it) and cleared on every spellbook rebuild (Sync).
+local resolved = setmetatable({}, { __mode = "k" })
+-- Spell facts that never change between rebuilds (harmful, helpful, reach), cached per ID.
+local facts = {}
+local function Facts(id)
+  local f = facts[id]
+  if f == nil then
+    local info = C_Spell.GetSpellInfo(id)
+    f = info and {
+      harmful = C_Spell.IsSpellHarmful(id),
+      helpful = C_Spell.IsSpellHelpful(id),
+      maxRange = info.maxRange or 0,
+    } or false
+    facts[id] = f
+  end
+  return f or nil
+end
+
+function P:SpellID(slot)
+  if not slot then return nil end
+  local id = resolved[slot]
+  if id == nil then
+    local info = slot.name and C_Spell.GetSpellInfo(slot.name)
+    id = (info and Clean(info.spellID)) or slot.id or false
+    resolved[slot] = id
+  end
+  return id or nil
+end
+
+function P:Get(i)
+  return Slots()[i]
+end
+
+function P:Set(i, spellID)
+  local info = spellID and C_Spell.GetSpellInfo(spellID)
+  if not info then return end
+  local slots = Slots()
+  -- A spell sits in one slot only: dropping it again moves it.
+  for j = 1, self.MAX do
+    if slots[j] and slots[j].name == info.name then slots[j] = nil end
+  end
+  slots[i] = { name = info.name, id = spellID }
+end
+
+function P:Clear(i)
+  Slots()[i] = nil
+end
+
+function P:Swap(i, j)
+  local slots = Slots()
+  slots[i], slots[j] = slots[j], slots[i]
+end
+
+-- Default: up to 6 of your ranged attacks that have a cooldown worth watching, longest reach
+-- first (Auto Shot / Shoot repeat on their own and are left out).
+function P:Reset()
+  local slots = RangeForeverCharDB.slots
+  wipe(slots)
+  local hasMin = false
+  for _, a in ipairs(ns.Range.attacks) do if a.min > 0 then hasMin = true end end
+  local n = 0
+  for _, a in ipairs(ns.Range.attacks) do
+    if n < self.MAX and not a.auto and (not hasMin or a.min > 0) then
+      n = n + 1
+      slots[n] = { name = a.name, id = a.id }
+    end
+  end
+end
+
+-- Spells arrive in the spellbook after login; fill the slots once if they are still empty
+-- because the spellbook wasn't ready the first time.
+function P:Sync()
+  for slot in pairs(resolved) do resolved[slot] = nil end
+  wipe(facts)
+  local slots = Slots()
+  if next(slots) == nil and not RangeForeverCharDB.slotsTouched then self:Reset() end
+end
+
+function P:Touched()
+  RangeForeverCharDB.slotsTouched = true
+end
+
+-- Can the spell be used on the target right now? state is the counter's colour band, so a melee
+-- ability only counts in real melee range.
+local function Usable(id, ready, state, hostile)
+  local f = Facts(id)
+  if not f then return false end
+  if not ready(id) then return false end
+  if C_Spell.IsSpellUsable then
+    local ok = C_Spell.IsSpellUsable(id)
+    if ok ~= nil and not issecret(ok) and not ok then return false end
+  end
+  local harmful, helpful = f.harmful, f.helpful
+  if harmful and not hostile then return false end
+  if helpful and not harmful and hostile then return false end
+  local maxRange = f.maxRange
+  local v = C_Spell.IsSpellInRange(id, "target")
+  if issecret(v) then v = nil end
+  if v == false or v == 0 then return false end
+  if v == nil then
+    -- No answer: a spell with a reach can't be cast on this target; one without (a self buff)
+    -- can always be used.
+    return maxRange == 0 and not harmful
+  end
+  -- Some melee abilities answer "in range" at any distance; trust the counter instead.
+  if harmful and maxRange == 0 then return state == "melee" end
+  return true
+end
+
+-- The spell ID to show: the first slot you can use on the target right now.
+function P:Pick(ready, state, hostile)
+  local slots = Slots()
+  for i = 1, self.MAX do
+    local id = self:SpellID(slots[i])
+    if id and Usable(id, ready, state, hostile) then return id end
+  end
+end

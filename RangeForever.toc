@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: |cffe7c45bRange|r Forever
+## Notes: Range tools for WoW Forever.
+## Author: tanulku
+## Version: @project-version@
+## SavedVariables: RangeForeverDB
+## SavedVariablesPerCharacter: RangeForeverCharDB
+## IconTexture: Interface\AddOns\RangeForever\Media\icon
+
+Core.lua
+Items.lua
+Range.lua
+Priority.lua
+Estimator.lua
+Display.lua
+CastBar.lua
+KillingBlow.lua
+Options.lua
+Minimap.lua
