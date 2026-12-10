@@ -26,7 +26,7 @@ holder:Hide()
 
 -- Below the centre of the screen, under your character's feet (the camera keeps your character
 -- there); how far depends on the camera zoom, so it can be dragged while unlocked (/rf unlock).
-local CAST_Y = -150
+local CAST_Y = -170
 
 -- Saved by its centre in UIParent units, so the size setting doesn't move it.
 local function Position()
@@ -59,7 +59,7 @@ holder:SetScript("OnDragStop", function(self)
   self:StopMovingOrSizing()
   local x, y = self:GetCenter()
   local s = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  ns.db.castPos = { x * s, y * s }
+  ns.db.castPos = { ns.SnapX(x * s), y * s }
   Position()
   UpdateMouse()
 end)

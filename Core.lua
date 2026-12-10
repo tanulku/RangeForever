@@ -12,14 +12,26 @@ ns.Print = Print
 -- Indicator anchor: the counter hangs from it (the cast bar has its own spot, CastBar.lua).
 -- Default: just above your character (the camera keeps it at the centre of the screen).
 ---------------------------------------------------------------------------
-local DEFAULT_Y = 90
+local DEFAULT_Y = 60
+-- A dragged counter or cast bar dropped this close (UIParent units) to the middle of the screen
+-- snaps to it.
+local SNAP = 20
+
+function ns.SnapX(x)
+  local mid = UIParent:GetWidth() / 2
+  if math.abs(x - mid) <= SNAP then return mid end
+  return x
+end
 
 ns.DEFAULTS = {
   scale = 1.0,          -- size of the counter, icon and cast bar
+  attach = "character", -- where the counter sits: above you, above the target's nameplate, or both (Display.PLACES)
+  plateY = 0,           -- px; moves the counter above the target's nameplate up or down
   colors = true,        -- colour bands; off = white number
   glow = true,          -- soft coloured glow behind the number
   showYd = true,        -- "yd" after the number
   castbar = true,       -- cast bar under the counter
+  minimapButton = true, -- the button on the minimap
   icon = "longest",     -- "longest" (your longest shot) or "off"
   friendly = true,      -- show on friendly targets
   combatOnly = false,   -- only show the counter in combat
@@ -45,9 +57,10 @@ ns.anchor = anchor
 local function SavePosition()
   local x, y = anchor:GetCenter()
   local s = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  ns.db.pos = { "CENTER", "BOTTOMLEFT", x * s, y * s }
+  x, y = ns.SnapX(x * s), y * s
+  ns.db.pos = { "CENTER", "BOTTOMLEFT", x, y }
   anchor:ClearAllPoints()
-  anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * s, y * s)
+  anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
 end
 
 local function ApplyPosition()
@@ -104,6 +117,7 @@ function ns:ApplySettings()
   ns.Display:ApplySettings()
   ns.CastBar:ApplySettings()
   ns.KillingBlow:ApplySettings()
+  ns.Minimap:Init()
 end
 
 ---------------------------------------------------------------------------

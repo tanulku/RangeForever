@@ -1,5 +1,6 @@
 -- RangeForever - Target distance display
--- A whole-yard number above your character that counts up and down as the distance changes.
+-- A whole-yard number above your character, your target's nameplate, or both, that counts up and
+-- down as the distance changes.
 -- Ten times a second the range checks give a bracket [lo, hi]; the estimator (Estimator.lua)
 -- turns the stream of brackets, your speed, the target's speed and your position into a distance,
 -- and the number glides to it every frame. Coloured from the game's own range answers: blue in
@@ -31,11 +32,23 @@ local COLORS = {
   none = { 1.00, 1.00, 1.00 },    -- white: the game hides spell ranges
 }
 
+-- Where the counter sits (ns.db.attach): above you, above the target's nameplate, or both.
+D.PLACES = {
+  { key = "character", label = "Above you" },
+  { key = "plateTop", label = "Above enemy" },
+  { key = "both", label = "Both" },
+}
+local PLATE_GAP = 4
+
 local DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
 
 local issecret = issecretvalue or function() return false end
 local est = ns.Estimator.new()
-local frame
+-- frame runs the updates and sets visibility and size; the counters drawn are its children:
+-- me above you, onPlate above the target's nameplate. Both always show the same thing.
+local frame, me, onPlate
+local counters = {}
+local long
 
 local FONT = "Interface\\AddOns\\RangeForever\\Media\\fonts\\ExpresswayFree.ttf"
 local function Font()
@@ -47,10 +60,9 @@ local function SetFace(fs, size, flags)
   if not fs:GetFont() then fs:SetFont(DEFAULT_FONT, size, flags) end
 end
 
-local function ApplyFonts()
-  if not frame then return end
-  SetFace(frame.text, frame.long and LONG_SIZE or SIZE, frame.long and "THICKOUTLINE" or "OUTLINE")
-  SetFace(frame.unit, 14, "OUTLINE")
+local function ApplyFonts(c)
+  SetFace(c.text, long and LONG_SIZE or SIZE, long and "THICKOUTLINE" or "OUTLINE")
+  SetFace(c.unit, 14, "OUTLINE")
 end
 local clock, acc = 0, 0
 local goal, shown, plus, noData = nil, nil, false, true
@@ -138,6 +150,41 @@ casts:SetScript("OnEvent", function(_, _, _, _, spellID)
   if name then castAt[name] = GetTime() end
 end)
 
+-- The target's nameplate, when a counter should sit on it and the game shows one.
+local function TargetPlate()
+  if ns.db.attach ~= "plateTop" and ns.db.attach ~= "both" then return nil end
+  local get = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+  local plate = get and get("target")
+  if not plate or (plate.IsForbidden and plate:IsForbidden()) then return nil end
+  return plate
+end
+
+-- Hangs onPlate above the target's nameplate and shows the counters the setting asks for.
+-- Without a nameplate (nameplates off, beyond nameplate range) only the one above you shows.
+local function Pin(noPlate)
+  local plate = not noPlate and TargetPlate() or nil
+  local y = PLATE_GAP + ns.db.plateY
+  if plate ~= onPlate.plate or y ~= onPlate.y then
+    onPlate.plate, onPlate.y = plate, y
+    onPlate:ClearAllPoints()
+    if plate then onPlate:SetPoint("BOTTOM", plate, "TOP", 0, y) end
+  end
+  onPlate:SetShown(plate ~= nil)
+  me:SetShown(not plate or ns.db.attach == "both")
+end
+
+local plates = CreateFrame("Frame")
+pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_ADDED")
+pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_REMOVED")
+plates:SetScript("OnEvent", function(_, event, unit)
+  if not frame then return end
+  if event == "NAME_PLATE_UNIT_ADDED" then
+    Pin()
+  elseif onPlate.plate and C_NamePlate.GetNamePlateForUnit(unit) == onPlate.plate then
+    Pin(true)
+  end
+end)
+
 local function Speed(unit)
   local v = GetUnitSpeed(unit)
   if v == nil or issecret(v) then return nil end
@@ -154,16 +201,19 @@ end
 local function Tick(dt)
   -- Real time, so a remembered or paused estimate ages while the counter is hidden.
   clock = GetTime()
+  Pin()
   local lo, hi, state = ns.Range:Measure("target")
   local pickId = ns.db.icon ~= "off" and ns.Priority:Pick(Ready, state, UnitCanAttack("player", "target"))
-  if not pickId then
-    frame.icon:Hide()
-  else
-    if pickId ~= frame.icon.spellId then
-      frame.icon.spellId = pickId
-      frame.icon:SetTexture(C_Spell.GetSpellTexture(pickId))
+  for _, f in ipairs(counters) do
+    if not pickId then
+      f.icon:Hide()
+    else
+      if pickId ~= f.icon.spellId then
+        f.icon.spellId = pickId
+        f.icon:SetTexture(C_Spell.GetSpellTexture(pickId))
+      end
+      f.icon:Show()
     end
-    frame.icon:Show()
   end
   local ps = Speed("player")
   if ps == nil and IsPlayerMoving then
@@ -211,23 +261,27 @@ local function Tick(dt)
   local c = ns.db.colors and COLORS[state] or COLORS.none
   if c ~= shownColor then
     shownColor = c
-    frame.text:SetTextColor(c[1], c[2], c[3])
-    frame.unit:SetTextColor(c[1], c[2], c[3])
-    frame.glow:SetVertexColor(c[1], c[2], c[3])
+    for _, f in ipairs(counters) do
+      f.text:SetTextColor(c[1], c[2], c[3])
+      f.unit:SetTextColor(c[1], c[2], c[3])
+      f.glow:SetVertexColor(c[1], c[2], c[3])
+    end
   end
-  local long = ns.db.colors and state == "long" and not noData
+  local isLong = ns.db.colors and state == "long" and not noData
   -- No glow while the game hides ranges (white) or there is no reading; gold always glows.
-  local glow = long or ns.db.glow and state ~= "none" and not noData
+  local glow = isLong or ns.db.glow and state ~= "none" and not noData
   if glow ~= shownGlow then
     shownGlow = glow
-    frame.glow:SetShown(glow)
+    for _, f in ipairs(counters) do f.glow:SetShown(glow) end
   end
-  if long ~= frame.long then
-    frame.long = long
-    SetFace(frame.text, long and LONG_SIZE or SIZE, long and "THICKOUTLINE" or "OUTLINE")
-    frame.glow:SetSize(long and 130 or 90, long and 70 or 50)
-    frame.glow:SetAlpha(long and LONG_GLOW or GLOW_ALPHA)
-    frame.halo:SetShown(long)
+  if isLong ~= long then
+    long = isLong
+    for _, f in ipairs(counters) do
+      ApplyFonts(f)
+      f.glow:SetSize(long and 130 or 90, long and 70 or 50)
+      f.glow:SetAlpha(long and LONG_GLOW or GLOW_ALPHA)
+      f.halo:SetShown(long)
+    end
   end
 end
 
@@ -238,9 +292,9 @@ local function Draw(elapsed)
     if shownText ~= "?" then
       shownText = "?"
       shownWhole = nil
-      frame.text:SetText("?")
+      for _, f in ipairs(counters) do f.text:SetText("?") end
     end
-    frame.unit:Hide()
+    for _, f in ipairs(counters) do f.unit:Hide() end
     return
   end
   shown = shown and shown + (goal - shown) * math.min(1, elapsed * GLIDE) or goal
@@ -249,57 +303,70 @@ local function Draw(elapsed)
   local whole = math.min(99, math.floor(shown))
   if whole ~= shownWhole or plus ~= shownPlus then
     shownWhole, shownPlus, shownText = whole, plus, nil
-    frame.text:SetText(whole >= 99 and "99+" or whole .. (plus and "+" or ""))
-    frame.unit:SetShown(ns.db.showYd)
+    for _, f in ipairs(counters) do
+      f.text:SetText(whole >= 99 and "99+" or whole .. (plus and "+" or ""))
+      f.unit:SetShown(ns.db.showYd)
+    end
   end
+end
+
+-- One counter: the number, "yd", glow, gold halo and ready icon.
+local function NewCounter()
+  local f = CreateFrame("Frame", nil, frame)
+  f:SetSize(160, 28)
+  f.text = f:CreateFontString(nil, "OVERLAY")
+  -- Expressway Free, with a thin outline and a soft drop shadow.
+  f.text:SetShadowColor(0, 0, 0, 0.9)
+  f.text:SetShadowOffset(1, -1)
+  f.text:SetPoint("CENTER")
+
+  -- "yd" in a smaller size, on the number's baseline.
+  f.unit = f:CreateFontString(nil, "OVERLAY")
+  ApplyFonts(f)
+  f.unit:SetShadowColor(0, 0, 0, 0.9)
+  f.unit:SetShadowOffset(1, -1)
+  f.unit:SetPoint("BOTTOMLEFT", f.text, "BOTTOMRIGHT", 3, 2)
+  f.unit:SetText("yd")
+  f.unit:Hide()
+
+  -- Soft glow behind the number, tinted with its colour.
+  f.glow = f:CreateTexture(nil, "BACKGROUND")
+  f.glow:SetTexture("Interface\\AddOns\\RangeForever\\Media\\glow")
+  f.glow:SetBlendMode("ADD")
+  f.glow:SetSize(90, 50)
+  f.glow:SetPoint("CENTER", f.text, "CENTER")
+  f.glow:SetAlpha(GLOW_ALPHA)
+
+  -- A wide gold halo around the glow, shown only in the longest-shot band.
+  f.halo = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+  f.halo:SetTexture("Interface\\AddOns\\RangeForever\\Media\\glow")
+  f.halo:SetBlendMode("ADD")
+  f.halo:SetSize(220, 110)
+  f.halo:SetPoint("CENTER", f.text, "CENTER")
+  f.halo:SetVertexColor(COLORS.long[1], COLORS.long[2], COLORS.long[3])
+  f.halo:SetAlpha(HALO_GLOW)
+  f.halo:Hide()
+
+  -- The ready icon: the first of your slots whose spell you can use on the target right now.
+  f.icon = f:CreateTexture(nil, "OVERLAY")
+  f.icon:SetSize(26, 26)
+  f.icon:SetPoint("RIGHT", f.text, "LEFT", -8, 0)
+  f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  f.icon:Hide()
+  counters[#counters + 1] = f
+  return f
 end
 
 local function Build()
   frame = CreateFrame("Frame", "RangeForeverDisplay", UIParent)
-  frame:SetSize(160, 28)
+  frame:SetSize(1, 1)
+  frame:SetPoint("CENTER")
   frame:SetFrameStrata("MEDIUM")
+  me = NewCounter()
   -- On the movable anchor (Core.lua): above your character unless you dragged it.
-  frame:SetPoint("CENTER", ns.anchor, "CENTER")
-  frame.text = frame:CreateFontString(nil, "OVERLAY")
-  -- Expressway Free, with a thin outline and a soft drop shadow.
-  frame.text:SetShadowColor(0, 0, 0, 0.9)
-  frame.text:SetShadowOffset(1, -1)
-  frame.text:SetPoint("CENTER")
-
-  -- "yd" in a smaller size, on the number's baseline.
-  frame.unit = frame:CreateFontString(nil, "OVERLAY")
-  ApplyFonts()
-  frame.unit:SetShadowColor(0, 0, 0, 0.9)
-  frame.unit:SetShadowOffset(1, -1)
-  frame.unit:SetPoint("BOTTOMLEFT", frame.text, "BOTTOMRIGHT", 3, 2)
-  frame.unit:SetText("yd")
-  frame.unit:Hide()
-
-  -- Soft glow behind the number, tinted with its colour.
-  frame.glow = frame:CreateTexture(nil, "BACKGROUND")
-  frame.glow:SetTexture("Interface\\AddOns\\RangeForever\\Media\\glow")
-  frame.glow:SetBlendMode("ADD")
-  frame.glow:SetSize(90, 50)
-  frame.glow:SetPoint("CENTER", frame.text, "CENTER")
-  frame.glow:SetAlpha(GLOW_ALPHA)
-
-  -- A wide gold halo around the glow, shown only in the longest-shot band.
-  frame.halo = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-  frame.halo:SetTexture("Interface\\AddOns\\RangeForever\\Media\\glow")
-  frame.halo:SetBlendMode("ADD")
-  frame.halo:SetSize(220, 110)
-  frame.halo:SetPoint("CENTER", frame.text, "CENTER")
-  frame.halo:SetVertexColor(COLORS.long[1], COLORS.long[2], COLORS.long[3])
-  frame.halo:SetAlpha(HALO_GLOW)
-  frame.halo:Hide()
-
-  -- Your longest attack's icon (Sniper Shot), shown only while it reaches the target and is off
-  -- cooldown: ready to fire.
-  frame.icon = frame:CreateTexture(nil, "OVERLAY")
-  frame.icon:SetSize(26, 26)
-  frame.icon:SetPoint("RIGHT", frame.text, "LEFT", -8, 0)
-  frame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  frame.icon:Hide()
+  me:SetPoint("CENTER", ns.anchor, "CENTER")
+  onPlate = NewCounter()
+  onPlate:Hide()
 
   frame:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
@@ -336,7 +403,8 @@ end
 function D:ApplySettings()
   if not frame then Build() end
   frame:SetScale(ns.db.scale)
-  frame.unit:SetShown(ns.db.showYd and frame.text:GetText() ~= "?")
+  for _, f in ipairs(counters) do f.unit:SetShown(ns.db.showYd and f.text:GetText() ~= "?") end
+  Pin()
   self:UpdateVisibility()
 end
 
@@ -349,6 +417,7 @@ function D:Refresh()
   est, validating = Recall(currentGUID)
   goal, shown, noData, acc = nil, nil, true, 0
   local show = Wanted()
+  Pin()
   frame:SetShown(show)
   if show then
     Tick(0)

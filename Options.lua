@@ -204,17 +204,20 @@ local function Check(parent, label, key, tip)
   return cb
 end
 
+-- The steppers below share one width, so their buttons line up.
+local STEPPER_W, STEPPER_VALUE_W = 290, 90
+
 -- "Size   [-]  100%  [+]"
 local function SizeStepper(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(230, 24)
+  f:SetSize(STEPPER_W, 24)
   local label = Text(f, 12, C.INK)
   label:SetPoint("LEFT")
   label:SetText("Size")
   local plus = Button(f, "+", 24)
   plus:SetPoint("RIGHT")
   local value = Text(f, 12, C.INK, false, "CENTER")
-  value:SetWidth(54)
+  value:SetWidth(STEPPER_VALUE_W)
   value:SetPoint("RIGHT", plus, "LEFT", -6, 0)
   local minus = Button(f, "-", 24)
   minus:SetPoint("RIGHT", value, "LEFT", -6, 0)
@@ -226,6 +229,82 @@ local function SizeStepper(parent)
   end
   minus:SetScript("OnClick", function() Bump(-0.1) end)
   plus:SetScript("OnClick", function() Bump(0.1) end)
+  return f
+end
+
+-- "Place   [<]  Above you  [>]"
+local function PlaceStepper(parent)
+  local places = ns.Display.PLACES
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(STEPPER_W, 24)
+  f:EnableMouse(true)
+  local label = Text(f, 12, C.INK)
+  label:SetPoint("LEFT")
+  label:SetText("Place")
+  local nextB = Button(f, ">", 24)
+  nextB:SetPoint("RIGHT")
+  local value = Text(f, 12, C.INK, false, "CENTER")
+  value:SetWidth(STEPPER_VALUE_W)
+  value:SetPoint("RIGHT", nextB, "LEFT", -6, 0)
+  local prevB = Button(f, "<", 24)
+  prevB:SetPoint("RIGHT", value, "LEFT", -6, 0)
+  local function Index()
+    for i, p in ipairs(places) do
+      if p.key == ns.db.attach then return i end
+    end
+    return 1
+  end
+  function f:Refresh() value:SetText(places[Index()].label) end
+  local function Step(d)
+    Set("attach", places[(Index() - 1 + d) % #places + 1].key)
+    f:Refresh()
+    if f.onChange then f.onChange() end
+  end
+  prevB:SetScript("OnClick", function() Step(-1) end)
+  nextB:SetScript("OnClick", function() Step(1) end)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Where the counter shows: above you, above your target's nameplate, or both. The nameplate counter needs enemy nameplates on. While your target has no nameplate, for example beyond nameplate range, the counter shows above you.", 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return f
+end
+
+-- "Height   [-]  +0  [+]": moves the counter above your target's nameplate up or down.
+local function HeightStepper(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(STEPPER_W, 24)
+  f:EnableMouse(true)
+  local label = Text(f, 12, C.INK)
+  label:SetPoint("LEFT")
+  label:SetText("Height above enemy")
+  local plus = Button(f, "+", 24)
+  plus:SetPoint("RIGHT")
+  local value = Text(f, 12, C.INK, false, "CENTER")
+  value:SetWidth(STEPPER_VALUE_W)
+  value:SetPoint("RIGHT", plus, "LEFT", -6, 0)
+  local minus = Button(f, "-", 24)
+  minus:SetPoint("RIGHT", value, "LEFT", -6, 0)
+  function f:Refresh()
+    local on = ns.db.attach ~= "character"
+    value:SetText(string.format("%+d", ns.db.plateY))
+    minus:SetEnabled(on)
+    plus:SetEnabled(on)
+    f:SetAlpha(on and 1 or 0.45)
+  end
+  local function Bump(d)
+    Set("plateY", math.max(-60, math.min(100, ns.db.plateY + d)))
+    f:Refresh()
+  end
+  minus:SetScript("OnClick", function() Bump(-5) end)
+  plus:SetScript("OnClick", function() Bump(5) end)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Moves the counter above your target's nameplate up (+) or down (-). Used by the Above enemy and Both places.", 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return f
 end
 
@@ -340,7 +419,7 @@ end
 ---------------------------------------------------------------------------
 local function Build()
   frame = CreateFrame("Frame", "RangeForeverOptions", UIParent, "BackdropTemplate")
-  frame:SetSize(720, 480)
+  frame:SetSize(720, 490)
   frame:SetPoint("CENTER", 0, 40)
   frame:SetFrameStrata("DIALOG")
   frame:SetToplevel(true)
@@ -373,40 +452,47 @@ local function Build()
   -- Parchment page with the options
   local page = Page(frame)
   page:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
-  page:SetPoint("BOTTOMRIGHT", -inset.side, inset.bottom + 40)
+  page:SetPoint("BOTTOMRIGHT", -inset.side, inset.bottom)
 
   frame.controls = {}
   local function Track(c) frame.controls[#frame.controls + 1] = c; return c end
 
   local h = Heading(page, "Display", 18, -14, 310)
-  local size = Track(SizeStepper(page))
-  size:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -12)
   local colors = Track(Check(page, "Colours", "colors",
     "Blue in melee range, red in the dead zone, green for your shots, gold for your longest shot only, grey beyond. Off: a white number."))
-  colors:SetPoint("TOPLEFT", size, "BOTTOMLEFT", -4, -8)
+  colors:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
   local glow = Track(Check(page, "Glow", "glow", "A soft glow behind the number, in its colour."))
   glow:SetPoint("LEFT", colors, "LEFT", 160, 0)
   local yd = Track(Check(page, "Show \"yd\"", "showYd"))
   yd:SetPoint("TOPLEFT", colors, "BOTTOMLEFT", 0, -4)
   local cast = Track(Check(page, "Cast bar", "castbar", "A small bar under your character while you cast or channel."))
   cast:SetPoint("LEFT", yd, "LEFT", 160, 0)
+  local mini = Track(Check(page, "Minimap button", "minimapButton",
+    "The Range Forever button on the minimap. Hidden, open the settings with /rf."))
+  mini:SetPoint("TOPLEFT", yd, "BOTTOMLEFT", 0, -4)
+  local size = Track(SizeStepper(page))
+  size:SetPoint("TOPLEFT", mini, "BOTTOMLEFT", 4, -6)
 
-  h = Heading(page, "When", 18, -150, 310)
+  h = Heading(page, "Position", 18, -168, 310)
+  local place = Track(PlaceStepper(page))
+  place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -12)
+  local height = Track(HeightStepper(page))
+  height:SetPoint("TOPLEFT", place, "BOTTOMLEFT", 0, -4)
+  place.onChange = function() height:Refresh() end
+  local unlock = Button(page, "", 140, function(self)
+    ns:ToggleUnlocked()
+    self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
+  end)
+  unlock:SetPoint("TOPLEFT", height, "BOTTOMLEFT", 0, -8)
+  local reset = Button(page, "Reset position", 140, function() ns:ResetPosition() end)
+  reset:SetPoint("LEFT", unlock, "RIGHT", 8, 0)
+
+  h = Heading(page, "When", 18, -294, 310)
   local friendly = Track(Check(page, "Show on friendly targets", "friendly"))
   friendly:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
   local combat = Track(Check(page, "Only in combat", "combatOnly",
     "Show the counter only while you are in combat. The cast bar still shows."))
   combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -4)
-
-  h = Heading(page, "PvP", 18, -250, 310)
-  local kill = Track(Check(page, "Killing blow alert", "killAlert",
-    "A banner under your character when you land the killing blow on an enemy player."))
-  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-  local killSound = Track(Check(page, "Play a sound", "killSound",
-    "Ring the Northshire Abbey bell with the alert."))
-  killSound:SetPoint("LEFT", kill, "LEFT", 160, 0)
-  local testKill = Button(page, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
-  testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -4)
 
   -- Right column: the ready icon and its 6 slots
   h = Heading(page, "Ready icon", 362, -14, 318)
@@ -439,14 +525,17 @@ local function Build()
   end)
   clearSlots:SetPoint("LEFT", resetSlots, "RIGHT", 8, 0)
 
-  -- Buttons under the page
-  local unlock = Button(frame, "", 160, function(self)
-    ns:ToggleUnlocked()
-    self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
-  end)
-  unlock:SetPoint("BOTTOMLEFT", inset.side + 8, inset.bottom + 10)
-  local reset = Button(frame, "Reset position", 140, function() ns:ResetPosition() end)
-  reset:SetPoint("LEFT", unlock, "RIGHT", 8, 0)
+  h = Heading(page, "PvP", 362, 0, 318)
+  h:ClearAllPoints()
+  h:SetPoint("TOPLEFT", resetSlots, "BOTTOMLEFT", -2, -18)
+  local kill = Track(Check(page, "Killing blow alert", "killAlert",
+    "A banner under your character when you land the killing blow on an enemy player."))
+  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
+  local killSound = Track(Check(page, "Play a sound", "killSound",
+    "Ring the Northshire Abbey bell with the alert."))
+  killSound:SetPoint("LEFT", kill, "LEFT", 160, 0)
+  local testKill = Button(page, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
+  testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -15)
 
   frame:SetScript("OnShow", function()
     unlock:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")

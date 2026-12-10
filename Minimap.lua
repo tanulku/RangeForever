@@ -81,5 +81,5 @@ end
 function MM:Init()
   if not button then Build() end
   UpdatePosition()
-  button:Show()
+  button:SetShown(ns.db.minimapButton)
 end

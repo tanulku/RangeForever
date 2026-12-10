@@ -21,15 +21,18 @@ Shows the range to your target above your character, for WoW Forever (Interface 
 Hunter shots such as Sniper Shot are in range only between their minimum and maximum. Range Forever uses them at both ends, so a 51-yard Sniper Shot gives an exact edge at 51 yards. Ranges are read from the game on every check, so talents (Hawk Eye) and temporary buffs (Sniper Shot's +10 yards) are always included.
 
 ## Settings
-Type `/rf`, right-click the minimap button, or open Options > AddOns > Range Forever. Every change applies at once. The Options > AddOns page also has the Killing blow alert checkbox and its Test button.
+Type `/rf` to open the settings at any time, even with the minimap button hidden. You can also right-click the minimap button, or open Options > AddOns > Range Forever. Every change applies at once. The Options > AddOns page also has the Killing blow alert checkbox and its Test button.
 
 | Option | What it does |
 |---|---|
 | Size | Scales the counter, icon and cast bar (60%-200%) |
+| Place | Where the counter shows: **Above you** (default, the movable spot), **Above enemy** (above your target's nameplate) or **Both**. The nameplate counter needs enemy nameplates on; while your target has none, for example beyond nameplate range, the counter shows above you |
+| Height above enemy | Moves the counter above your target's nameplate up (+) or down (-), 5 px per click |
 | Colours | The colour bands above; off shows a white number |
 | Glow | A soft glow behind the number, in its colour |
 | Show "yd" | The small "yd" after the number |
 | Cast bar | The bar under your character while you cast or channel |
+| Minimap button | Shows the minimap button (on by default). Hidden, open the settings with `/rf` |
 | Show the ready icon | The spell icon next to the number (see below) |
 | Show on friendly targets | Off: the counter shows only on enemies |
 | Only in combat | The counter shows only in combat (the cast bar still shows) |
@@ -44,7 +47,7 @@ The icon next to the number suggests what to cast. In the settings window (right
 - Saved per character, by spell name, so new ranks are picked up automatically.
 
 ## Moving it
-Click **Unlock to move** in the settings (or left-click the minimap button, or `/rf unlock`), drag the blue boxes (the counter and the cast bar move separately), then lock it again. The positions are saved. You can also **Shift + drag** the cast bar while you cast, without unlocking. **Reset position** (or `/rf reset`) puts the counter back above your character and the cast bar under it.
+Click **Unlock to move** in the settings (or left-click the minimap button, or `/rf unlock`), drag the blue boxes (the counter and the cast bar move separately), then lock it again. Dropped near the middle of the screen, each snaps to the centre. The positions are saved. You can also **Shift + drag** the cast bar while you cast, without unlocking. **Reset position** (or `/rf reset`) puts the counter back above your character and the cast bar under it.
 
 ## Minimap button
 - Left-click: unlock / lock the indicator for dragging
