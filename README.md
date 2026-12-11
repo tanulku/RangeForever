@@ -7,7 +7,7 @@ Shows the range to your target above your character, for WoW Forever (Interface 
 - A new target far away shows a lower bound such as `50+ yd` until it crosses its first edge, then counts. If its range bracket is 10 yards wide or less, it shows the middle straight away. `99+` means 99 yards or more.
 - Switching back to a target you had in the last 60 seconds resumes its number straight away, even if you moved in the meantime. The remembered distance is checked against the live range checks first and dropped if it no longer fits.
 - On Forever there are no range checks between about 50 yards and 100 yards (for a hunter, Sniper Shot and Hunter's Mark), so a target standing in that gap stays at `50+` until one of you moves across the 50-yard edge.
-- **A ready icon** to the left of the number: the first of your 6 slots whose spell you can use on the target right now (see Ready icon slots below). It disappears when none can.
+- **A ready icon** to the left of the number: the first of your 10 slots whose spell you can use on the target right now (see Ready icon slots below). It disappears when none can.
 - **A small cast bar** under your character's feet while you cast (it fills) or channel (it empties). Instant abilities have no cast time, so they show nothing. The number uses the Expressway Free font, and the cast bar shows the spell name and time left, with a dark border and a blue gradient fill.
 - **Colours** of the number, from the game's own range answers (so talents and buffs move the bands):
   - blue: a melee attack reaches (hunter: 0-5 yd)
@@ -38,12 +38,21 @@ Type `/rf` to open the settings at any time, even with the minimap button hidden
 | Only in combat | The counter shows only in combat (the cast bar still shows) |
 | Killing blow alert | Off by default. A "Killing Blow!" banner under your character, when you land the killing blow on an enemy player. Forever keeps the combat log to itself and hides who killed whom in battlegrounds, so after each kill the alert checks whether your lifetime Total Killing Blows statistic went up (the method KillingBlow_Enhanced uses) together with an honourable kill; teammates' kills and pets don't trigger it. **Play a sound** (on by default) rings the Northshire Abbey bell with it. **Test** shows it once |
 
+### Extra tab
+The **Extra** tab (top right of the settings window) holds experimental options. The name options change the game's own settings; turning them off puts your previous settings back.
+
+| Option | What it does |
+|---|---|
+| Hide friendly player names | Hides the names over other friendly players' heads (your own name and enemy names stay) |
+| But still show names for: Guild / Raid / Party members / Friends | Keeps the names of the players you tick (Friends: your in-game friends list). The game can only show or hide all friendly player names, so Range Forever turns on friendly nameplates, fades their bars out and shows just the name, in class colour. These names only show within nameplate range. Inside dungeons and raids the game doesn't let addons change friendly nameplates: there everyone's name shows if Party or Raid members is ticked, and no names otherwise. Changes made in combat apply when combat ends |
+| Fast loot | Off by default. Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once, so you still open each one |
+
 ## Ready icon slots
-The icon next to the number suggests what to cast. In the settings window (right column) there are **6 slots**, like an action bar:
+The icon next to the number suggests what to cast. In the settings window (right column) there are **10 slots**, like an action bar:
 - **Drag spells** onto them from your spellbook or action bars. Any class, any spell: shots, melee abilities, heals, self-buffs.
-- **Slot 1 comes first.** The icon shows the first slot whose spell you can use on your target right now: in range, off cooldown (the global cooldown doesn't count), usable (enough mana or rage, the right form) and the right kind of target (attacks on enemies, heals on friends). Melee abilities only count in real melee range.
+- **Slot 1 comes first.** The icon shows the first slot whose spell you can use on your target right now: in range, off cooldown (the global cooldown doesn't count), usable (enough mana or rage, the right form) and the right kind of target (attacks on enemies, heals on friends). Melee abilities and hunter traps only count in real melee range.
 - **Drag a slot onto another** to swap them. **Right-click** a slot to clear it.
-- The slots start with up to 6 of your ranged attacks, longest reach first (Auto Shot is left out because it never has a cooldown). **Reset slots** brings that back, **Clear all** empties them.
+- The slots start with up to 10 of your ranged attacks, longest reach first (Auto Shot is left out because it never has a cooldown). **Reset slots** brings that back, **Clear all** empties them.
 - Saved per character, by spell name, so new ranks are picked up automatically.
 
 ## Moving it

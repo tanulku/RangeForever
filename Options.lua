@@ -206,6 +206,8 @@ end
 
 -- The steppers below share one width, so their buttons line up.
 local STEPPER_W, STEPPER_VALUE_W = 290, 90
+-- Width of a stepper's [-] value [+] part, from its first button to its last.
+local STEPPER_CTRL_W = 24 + 6 + STEPPER_VALUE_W + 6 + 24
 
 -- "Size   [-]  100%  [+]"
 local function SizeStepper(parent)
@@ -308,7 +310,10 @@ local function HeightStepper(parent)
   return f
 end
 
-local SLOT = 40
+-- Two rows of 5, spread evenly across the right column.
+local SLOT, SLOT_COLS, SLOT_BAR_W = 40, 5, 306
+local SLOT_GAP = (SLOT_BAR_W - SLOT_COLS * SLOT) / (SLOT_COLS - 1)
+local SLOT_ROW = SLOT + 20
 
 -- The spell on the cursor (dragged from the spellbook or an action bar), or nil.
 local function CursorSpell()
@@ -326,11 +331,11 @@ local function Pickup(id)
   if C_Spell.PickupSpell then C_Spell.PickupSpell(id) elseif PickupSpell then PickupSpell(id) end
 end
 
--- Six action-bar-style slots. Drop a spell on a slot to put it there, drag a slot onto another
+-- Ten action-bar-style slots in two rows. Drop a spell on a slot to put it there, drag a slot onto another
 -- to swap them, right-click to clear.
 local function SlotBar(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(6 * SLOT + 5 * 8, SLOT + 16)
+  f:SetSize(SLOT_BAR_W, math.ceil(ns.Priority.MAX / SLOT_COLS) * SLOT_ROW - 4)
   f.slots = {}
   local dragFrom
 
@@ -351,13 +356,14 @@ local function SlotBar(parent)
   for i = 1, ns.Priority.MAX do
     local b = CreateFrame("Button", nil, f)
     b:SetSize(SLOT, SLOT)
-    b:SetPoint("TOPLEFT", (i - 1) * (SLOT + 8), 0)
+    b:SetPoint("TOPLEFT", (i - 1) % SLOT_COLS * (SLOT + SLOT_GAP), -math.floor((i - 1) / SLOT_COLS) * SLOT_ROW)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-    bg:SetPoint("TOPLEFT", -11, 11)
-    bg:SetPoint("BOTTOMRIGHT", 11, -11)
+    local pad = math.floor(SLOT * 11 / 40 + 0.5)
+    bg:SetPoint("TOPLEFT", -pad, pad)
+    bg:SetPoint("BOTTOMRIGHT", pad, -pad)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -419,7 +425,7 @@ end
 ---------------------------------------------------------------------------
 local function Build()
   frame = CreateFrame("Frame", "RangeForeverOptions", UIParent, "BackdropTemplate")
-  frame:SetSize(720, 490)
+  frame:SetSize(720, 540)
   frame:SetPoint("CENTER", 0, 40)
   frame:SetFrameStrata("DIALOG")
   frame:SetToplevel(true)
@@ -479,13 +485,13 @@ local function Build()
   local height = Track(HeightStepper(page))
   height:SetPoint("TOPLEFT", place, "BOTTOMLEFT", 0, -4)
   place.onChange = function() height:Refresh() end
-  local unlock = Button(page, "", 140, function(self)
+  local unlock = Button(page, "", STEPPER_W - STEPPER_CTRL_W - 8, function(self)
     ns:ToggleUnlocked()
     self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
   end)
   unlock:SetPoint("TOPLEFT", height, "BOTTOMLEFT", 0, -8)
-  local reset = Button(page, "Reset position", 140, function() ns:ResetPosition() end)
-  reset:SetPoint("LEFT", unlock, "RIGHT", 8, 0)
+  local reset = Button(page, "Reset position", STEPPER_CTRL_W, function() ns:ResetPosition() end)
+  reset:SetPoint("TOPRIGHT", height, "BOTTOMRIGHT", 0, -8)
 
   h = Heading(page, "When", 18, -294, 310)
   local friendly = Track(Check(page, "Show on friendly targets", "friendly"))
@@ -494,7 +500,7 @@ local function Build()
     "Show the counter only while you are in combat. The cast bar still shows."))
   combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -4)
 
-  -- Right column: the ready icon and its 6 slots
+  -- Right column: the ready icon and its 10 slots
   h = Heading(page, "Ready icon", 362, -14, 318)
   local showIcon = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
   showIcon:SetSize(24, 24)
@@ -509,16 +515,17 @@ local function Build()
   note:SetPoint("TOPLEFT", showIcon, "BOTTOMLEFT", 2, -6)
   note:SetWidth(310)
   note:SetSpacing(2)
-  note:SetText("Drag up to 6 spells here from your spellbook or action bars. The icon shows the first one you can use on your target right now: in range, off cooldown and usable. Slot 1 comes first.\n\nDrag a slot onto another to swap them. Right-click a slot to clear it.")
+  note:SetText("Drag up to 10 spells here from your spellbook or action bars. The icon shows the first one you can use on your target right now: in range, off cooldown and usable. Slot 1 comes first.\n\nDrag a slot onto another to swap them. Right-click a slot to clear it.")
   local bar = Track(SlotBar(page))
-  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 4, -18)
-  local resetSlots = Button(page, "Reset slots", 120, function()
+  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -18)
+  local slotBtnW = (SLOT_BAR_W - 8) / 2
+  local resetSlots = Button(page, "Reset slots", slotBtnW, function()
     ns.Priority:Reset()
     RangeForeverCharDB.slotsTouched = nil
     bar:Refresh()
   end)
-  resetSlots:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -4, -12)
-  local clearSlots = Button(page, "Clear all", 100, function()
+  resetSlots:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -12)
+  local clearSlots = Button(page, "Clear all", slotBtnW, function()
     for i = 1, ns.Priority.MAX do ns.Priority:Clear(i) end
     ns.Priority:Touched()
     bar:Refresh()
@@ -527,7 +534,7 @@ local function Build()
 
   h = Heading(page, "PvP", 362, 0, 318)
   h:ClearAllPoints()
-  h:SetPoint("TOPLEFT", resetSlots, "BOTTOMLEFT", -2, -18)
+  h:SetPoint("TOPLEFT", resetSlots, "BOTTOMLEFT", -4, -18)
   local kill = Track(Check(page, "Killing blow alert", "killAlert",
     "A banner under your character when you land the killing blow on an enemy player."))
   kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
@@ -536,6 +543,78 @@ local function Build()
   killSound:SetPoint("LEFT", kill, "LEFT", 160, 0)
   local testKill = Button(page, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
   testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -15)
+
+  -- Extra tab
+  local exp = Page(frame)
+  exp:SetAllPoints(page)
+  exp:Hide()
+
+  h = Heading(exp, "Friendly player names", 18, -14, 662)
+  local warn = Text(exp, 11, C.INK_MUTED)
+  warn:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
+  warn:SetWidth(650)
+  warn:SetSpacing(2)
+  warn:SetText("Experimental: these options change the game's own name and nameplate settings. Turning them off puts your previous settings back.")
+  local hide = Track(Check(exp, "Hide friendly player names", "hideNames",
+    "Hides the names over other friendly players' heads. Your own name and enemy names are not changed."))
+  hide:SetPoint("TOPLEFT", warn, "BOTTOMLEFT", 0, -10)
+  local keep = Text(exp, 12, C.INK)
+  keep:SetPoint("TOPLEFT", hide, "BOTTOMLEFT", 4, -10)
+  keep:SetText("But still show names for:")
+  local subs = {}
+  for i, s in ipairs({
+    { "Guild members", "namesGuild" },
+    { "Raid members", "namesRaid", "Everyone in your raid, also in battlegrounds." },
+    { "Party members", "namesParty", "Your own group of up to 5, also inside a raid." },
+    { "Friends", "namesFriends", "Players on your friends list." },
+  }) do
+    local cb = Track(Check(exp, s[1], s[2], s[3]))
+    if i == 1 then
+      cb:SetPoint("TOPLEFT", keep, "BOTTOMLEFT", -4, -6)
+    else
+      cb:SetPoint("LEFT", subs[i - 1], "LEFT", 140, 0)
+    end
+    function cb:Refresh()
+      local on = ns.db.hideNames
+      self:SetChecked(ns.db[s[2]] and true or false)
+      self:SetEnabled(on)
+      self:SetAlpha(on and 1 or 0.45)
+    end
+    subs[i] = cb
+  end
+  hide:HookScript("OnClick", function()
+    for _, cb in ipairs(subs) do cb:Refresh() end
+  end)
+  local how = Text(exp, 11, C.INK_MUTED)
+  how:SetPoint("TOPLEFT", subs[1], "BOTTOMLEFT", 4, -12)
+  how:SetWidth(650)
+  how:SetSpacing(2)
+  how:SetText("The game can only show or hide all friendly player names. To keep some, Range Forever turns on friendly nameplates, fades their bars out and shows just the name, in class colour, for the players you picked. These names only show within nameplate range, which is shorter than the game's own names.\n\nInside dungeons and raids the game doesn't let addons change friendly nameplates: there everyone's name shows if Party or Raid members is ticked, and no names otherwise. Changes made in combat apply when combat ends.")
+
+  h = Heading(exp, "Looting", 18, 0, 662)
+  h:ClearAllPoints()
+  h:SetPoint("TOPLEFT", how, "BOTTOMLEFT", 0, -18)
+  local fastLoot = Track(Check(exp, "Fast loot", "fastLoot",
+    "Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once: you still open each one."))
+  fastLoot:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
+  local lootNote = Text(exp, 11, C.INK_MUTED)
+  lootNote:SetPoint("TOPLEFT", fastLoot, "BOTTOMLEFT", 2, -4)
+  lootNote:SetWidth(650)
+  lootNote:SetText("Takes everything from a corpse the moment you open it. Hold Shift to see the loot window instead.")
+
+  local tabs = {}
+  local function Select(which)
+    page:SetShown(which == 1)
+    exp:SetShown(which == 2)
+    for i, b in ipairs(tabs) do
+      if i == which then b:LockHighlight() else b:UnlockHighlight() end
+    end
+  end
+  tabs[2] = Button(header, "Extra", 90, function() Select(2) end)
+  tabs[2]:SetPoint("RIGHT", -12, 0)
+  tabs[1] = Button(header, "General", 90, function() Select(1) end)
+  tabs[1]:SetPoint("RIGHT", tabs[2], "LEFT", -6, 0)
+  Select(1)
 
   frame:SetScript("OnShow", function()
     unlock:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")

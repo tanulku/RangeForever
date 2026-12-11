@@ -37,6 +37,12 @@ ns.DEFAULTS = {
   combatOnly = false,   -- only show the counter in combat
   killAlert = false,    -- banner and sound when you land a killing blow on an enemy player
   killSound = true,     -- Northshire Abbey bell with the killing blow alert
+  hideNames = false,    -- experimental: hide the names over friendly players (Names.lua)
+  namesGuild = false,   -- ...but keep them for guild members
+  namesFriends = false, -- ...friends-list friends
+  namesParty = false,   -- ...party members
+  namesRaid = false,    -- ...raid members
+  fastLoot = false,     -- take everything from a corpse at once (Loot.lua)
 }
 
 local anchor = CreateFrame("Frame", "RangeForeverAnchor", UIParent, "BackdropTemplate")
@@ -117,6 +123,7 @@ function ns:ApplySettings()
   ns.Display:ApplySettings()
   ns.CastBar:ApplySettings()
   ns.KillingBlow:ApplySettings()
+  ns.Names:ApplySettings()
   ns.Minimap:Init()
 end
 

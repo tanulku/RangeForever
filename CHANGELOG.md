@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0-beta - Extra tab
+
+### Added
+- **Extra** tab (experimental) in the settings window: **Hide friendly player names**, with options to still show the names of guild, raid or party members, or friends.
+- **Fast loot** (Extra tab): takes everything from a corpse the moment you open it.
+
+### Changed
+- The ready icon has 10 slots, in two rows of 5 (was 6). The settings window is a little taller.
+- Settings window tidied: Unlock to move and Reset position line up with the buttons above them, and the ready-icon slots, Reset slots and Clear all are spaced evenly across their column.
+- The settings window has two tabs, **General** and **Extra**, at the top right.
+
+### Fixed
+- A trap in the ready-icon slots showed at any distance; traps now only count in melee range.
+
 ## 0.4.0-beta - Counter on the nameplate
 
 ### Added
