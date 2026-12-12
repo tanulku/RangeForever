@@ -313,14 +313,19 @@ function R:Measure(unit, wantDetail)
   end
   local snipe, snipeId = pick and pick[4], pick and pick[1]
 
-  local otherIn, dead = false, false
+  local otherIn, dead, deadMin = false, false, nil
   for _, a in ipairs(attacks) do
     if a ~= pick and a[4] then otherIn = true end
     -- A shot with a minimum range that says "out" while the target is within its reach must be
     -- too close: the dead zone. Its own answer is the one to trust here, since other checks
     -- (interact distance, a shot with a slightly smaller minimum) can disagree at the 8 yd edge.
-    if a[2] > 0 and not a[4] and hi and hi <= a[3] then dead = true; R.deadMin = a[2] end
+    -- With several such shots, the smallest minimum is the tightest bound.
+    if a[2] > 0 and not a[4] and hi and hi <= a[3] then
+      dead = true
+      if not deadMin or a[2] < deadMin then deadMin = a[2] end
+    end
   end
+  R.deadMin = deadMin
 
   local state
   if not answered then

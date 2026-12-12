@@ -42,10 +42,10 @@ end
 
 local unlocked, moving
 
--- Catches the mouse only while unlocked or Shift is held (Shift + drag moves it mid-cast), so it
--- never blocks clicks on the ground under your feet.
+-- Catches the mouse only while unlocked, or while Shift is held over a visible bar (Shift + drag
+-- moves it mid-cast), so it never blocks clicks on the ground under your feet.
 local function UpdateMouse()
-  holder:EnableMouse(unlocked or moving or IsShiftKeyDown())
+  holder:EnableMouse(unlocked or moving or (IsShiftKeyDown() and holder:IsVisible()) or false)
 end
 
 holder:SetScript("OnDragStart", function(self)
@@ -71,7 +71,9 @@ shift:SetScript("OnEvent", UpdateMouse)
 -- A cast that ends mid-drag hides the bar; keep where it was dropped.
 holder:SetScript("OnHide", function(self)
   if moving then self:GetScript("OnDragStop")(self) end
+  UpdateMouse()
 end)
+holder:SetScript("OnShow", UpdateMouse)
 
 -- The blue box shown while unlocked.
 local drag = CreateFrame("Frame", nil, holder, "BackdropTemplate")

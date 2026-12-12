@@ -6,7 +6,7 @@
 -- and the number glides to it every frame. Coloured from the game's own range answers: blue in
 -- melee range, red in your shots' dead zone, green where your normal shots reach, gold where
 -- only your longest shot (Sniper Shot) reaches, grey beyond, white when the game hides spell
--- ranges. The ready icon on its left is the first of your 6 slots (Priority.lua) whose spell
+-- ranges. The ready icon on its left is the first of your 10 slots (Priority.lua) whose spell
 -- you can use on the target right now. Size, colours, glow, "yd", the icon and when it
 -- shows follow the settings (Options.lua).
 
@@ -97,6 +97,7 @@ local function Recall(guid)
   e.bRate, e.aRate, e.moving, e.guessed = 0, 0, nil, nil
   e.px, e.vx, e.vy = nil, nil, nil
   e.lo, e.hi = nil, nil
+  e.last, e.spSum, e.spT = nil, nil, nil
   return e, true
 end
 

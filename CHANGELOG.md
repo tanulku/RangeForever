@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1-beta - Hotfix
+
+### Fixed
+- The distance estimator could place a standing target using crossings from before it last moved.
+- Switching back to a recent target could give the counter a wrong speed for its next edge.
+- In the dead zone, the number stays under the smallest minimum range among your shots.
+- A slot whose spell couldn't be picked up (for example one you no longer know) could turn the next spell you dropped into a swap.
+- Holding Shift no longer makes the cast bar's area catch the mouse while no cast bar shows.
+- Changing any setting no longer resets the killing blow count between a kill and its statistic update.
+- Fast loot no longer skips a second corpse opened right after the first.
+
+### Removed
+- **Hide friendly player names** (Extra tab): the game's own interface options already show or hide friendly player, pet and summon names. On the first login with this version, the name and nameplate settings it had changed are put back.
+
 ## 0.5.0-beta - Extra tab
 
 ### Added

@@ -95,7 +95,7 @@ function Estimator:update(now, dt, lo, hi, sp, px, py, still, mine)
     self.evidence = false   -- speed just went unknown: nothing has shown movement yet
   end
   self:track(dt, px, py)
-  if self.tx and (not px or not still) then self.tx, self.ty, self.fixes = nil, nil, nil end
+  if not px or not still then self.tx, self.ty, self.fixes = nil, nil, nil end
 
   if self.tx then
     -- Position mode: the target stands at (tx, ty); the range is the distance to it.

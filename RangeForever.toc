@@ -16,7 +16,6 @@ Estimator.lua
 Display.lua
 CastBar.lua
 KillingBlow.lua
-Names.lua
 Loot.lua
 Options.lua
 Minimap.lua

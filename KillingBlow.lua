@@ -108,11 +108,6 @@ end
 
 -- Your lifetime killing blows, or nil when this client doesn't track them.
 local function TotalKB()
-  if GetAchievementCriteriaInfoByID then
-    local ok, _, _, _, n = pcall(GetAchievementCriteriaInfoByID, TOTAL_KB_ACHIEVEMENT, 0)
-    n = ok and tonumber(Readable(n) and n or nil)
-    if n then return n end
-  end
   if GetStatistic then
     local ok, v = pcall(GetStatistic, TOTAL_KB_ACHIEVEMENT)
     v = ok and Readable(v) and tonumber(v) or nil
@@ -228,7 +223,13 @@ events:SetScript("OnEvent", function(_, event, a, b)
   end
 end)
 
+-- Only (un)registers when the alert is switched on or off, so changing another setting doesn't
+-- re-read the total between a kill and its statistic update.
+local active = false
 local function Register(on)
+  on = on and true or false
+  if on == active then return end
+  active = on
   events:UnregisterAllEvents()
   if not on then return end
   for _, ev in ipairs({ "PARTY_KILL", "PLAYER_PVP_KILLS_CHANGED", "PLAYER_ENTERING_WORLD" }) do

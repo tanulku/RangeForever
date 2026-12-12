@@ -37,13 +37,39 @@ ns.DEFAULTS = {
   combatOnly = false,   -- only show the counter in combat
   killAlert = false,    -- banner and sound when you land a killing blow on an enemy player
   killSound = true,     -- Northshire Abbey bell with the killing blow alert
-  hideNames = false,    -- experimental: hide the names over friendly players (Names.lua)
-  namesGuild = false,   -- ...but keep them for guild members
-  namesFriends = false, -- ...friends-list friends
-  namesParty = false,   -- ...party members
-  namesRaid = false,    -- ...raid members
   fastLoot = false,     -- take everything from a corpse at once (Loot.lua)
 }
+
+-- Removed name features (Hide friendly player names, Show my guild members' names, the guild
+-- markers and Hide friendly names): once, put back the game settings they had changed (saved by
+-- character, or account-wide) and drop their saved settings.
+local OLD_NAME_KEYS = { "hideNames", "namesGuild", "namesFriends", "namesParty", "namesRaid", "namesSaved",
+  "keepGuildNames", "friendlyPlatesSaved", "guildMarker", "guildMarkerStyle", "markerPlatesSaved",
+  "hideFriendlyNames", "friendlyNamesSaved" }
+local function RestoreNameSettings()
+  local function set(cvar, value)
+    if value ~= nil and GetCVar(cvar) ~= nil then pcall(SetCVar, cvar, value) end
+  end
+  for _, db in ipairs({ RangeForeverDB, RangeForeverCharDB }) do
+    local s = type(db) == "table" and db.namesSaved
+    if type(s) == "table" then
+      set("UnitNameFriendlyPlayerName", s.name)
+      set("nameplateShowFriends", s.plate)
+      if type(s.plates) == "table" then
+        for cvar, value in pairs(s.plates) do set(cvar, value) end
+      end
+    end
+    for _, key in ipairs({ "friendlyPlatesSaved", "markerPlatesSaved", "friendlyNamesSaved" }) do
+      local plates = type(db) == "table" and db[key]
+      if type(plates) == "table" then
+        for cvar, value in pairs(plates) do set(cvar, value) end
+      end
+    end
+    if type(db) == "table" then
+      for _, k in ipairs(OLD_NAME_KEYS) do db[k] = nil end
+    end
+  end
+end
 
 local anchor = CreateFrame("Frame", "RangeForeverAnchor", UIParent, "BackdropTemplate")
 anchor:SetSize(160, 28)
@@ -123,7 +149,6 @@ function ns:ApplySettings()
   ns.Display:ApplySettings()
   ns.CastBar:ApplySettings()
   ns.KillingBlow:ApplySettings()
-  ns.Names:ApplySettings()
   ns.Minimap:Init()
 end
 
@@ -209,9 +234,11 @@ frame:SetScript("OnEvent", function(_, event, arg)
       end
       if ns.db.icon ~= "off" then ns.db.icon = "longest" end
       if type(ns.db.killSound) ~= "boolean" then ns.db.killSound = true end
+      RangeForeverCharDB = RangeForeverCharDB or {}
       ApplyPosition()
     end
   elseif event == "PLAYER_LOGIN" then
+    RestoreNameSettings()
     ns.Range:Build()
     -- Item data arrives later; spells change with talents and level-ups.
     for _, ev in ipairs({ "SPELLS_CHANGED", "GET_ITEM_INFO_RECEIVED", "PLAYER_TALENT_UPDATE" }) do

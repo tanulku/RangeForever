@@ -385,8 +385,8 @@ local function SlotBar(parent)
     b:SetScript("OnDragStart", function()
       local id = ns.Priority:SpellID(ns.Priority:Get(i))
       if not id then return end
-      dragFrom = i
       Pickup(id)
+      if GetCursorInfo() then dragFrom = i end
     end)
     b:SetScript("OnEnter", function(self)
       local id = ns.Priority:SpellID(ns.Priority:Get(i))
@@ -549,51 +549,7 @@ local function Build()
   exp:SetAllPoints(page)
   exp:Hide()
 
-  h = Heading(exp, "Friendly player names", 18, -14, 662)
-  local warn = Text(exp, 11, C.INK_MUTED)
-  warn:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
-  warn:SetWidth(650)
-  warn:SetSpacing(2)
-  warn:SetText("Experimental: these options change the game's own name and nameplate settings. Turning them off puts your previous settings back.")
-  local hide = Track(Check(exp, "Hide friendly player names", "hideNames",
-    "Hides the names over other friendly players' heads. Your own name and enemy names are not changed."))
-  hide:SetPoint("TOPLEFT", warn, "BOTTOMLEFT", 0, -10)
-  local keep = Text(exp, 12, C.INK)
-  keep:SetPoint("TOPLEFT", hide, "BOTTOMLEFT", 4, -10)
-  keep:SetText("But still show names for:")
-  local subs = {}
-  for i, s in ipairs({
-    { "Guild members", "namesGuild" },
-    { "Raid members", "namesRaid", "Everyone in your raid, also in battlegrounds." },
-    { "Party members", "namesParty", "Your own group of up to 5, also inside a raid." },
-    { "Friends", "namesFriends", "Players on your friends list." },
-  }) do
-    local cb = Track(Check(exp, s[1], s[2], s[3]))
-    if i == 1 then
-      cb:SetPoint("TOPLEFT", keep, "BOTTOMLEFT", -4, -6)
-    else
-      cb:SetPoint("LEFT", subs[i - 1], "LEFT", 140, 0)
-    end
-    function cb:Refresh()
-      local on = ns.db.hideNames
-      self:SetChecked(ns.db[s[2]] and true or false)
-      self:SetEnabled(on)
-      self:SetAlpha(on and 1 or 0.45)
-    end
-    subs[i] = cb
-  end
-  hide:HookScript("OnClick", function()
-    for _, cb in ipairs(subs) do cb:Refresh() end
-  end)
-  local how = Text(exp, 11, C.INK_MUTED)
-  how:SetPoint("TOPLEFT", subs[1], "BOTTOMLEFT", 4, -12)
-  how:SetWidth(650)
-  how:SetSpacing(2)
-  how:SetText("The game can only show or hide all friendly player names. To keep some, Range Forever turns on friendly nameplates, fades their bars out and shows just the name, in class colour, for the players you picked. These names only show within nameplate range, which is shorter than the game's own names.\n\nInside dungeons and raids the game doesn't let addons change friendly nameplates: there everyone's name shows if Party or Raid members is ticked, and no names otherwise. Changes made in combat apply when combat ends.")
-
-  h = Heading(exp, "Looting", 18, 0, 662)
-  h:ClearAllPoints()
-  h:SetPoint("TOPLEFT", how, "BOTTOMLEFT", 0, -18)
+  h = Heading(exp, "Looting", 18, -14, 662)
   local fastLoot = Track(Check(exp, "Fast loot", "fastLoot",
     "Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once: you still open each one."))
   fastLoot:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)

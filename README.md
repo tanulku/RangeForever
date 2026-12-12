@@ -39,12 +39,10 @@ Type `/rf` to open the settings at any time, even with the minimap button hidden
 | Killing blow alert | Off by default. A "Killing Blow!" banner under your character, when you land the killing blow on an enemy player. Forever keeps the combat log to itself and hides who killed whom in battlegrounds, so after each kill the alert checks whether your lifetime Total Killing Blows statistic went up (the method KillingBlow_Enhanced uses) together with an honourable kill; teammates' kills and pets don't trigger it. **Play a sound** (on by default) rings the Northshire Abbey bell with it. **Test** shows it once |
 
 ### Extra tab
-The **Extra** tab (top right of the settings window) holds experimental options. The name options change the game's own settings; turning them off puts your previous settings back.
+The **Extra** tab (top right of the settings window) holds experimental options.
 
 | Option | What it does |
 |---|---|
-| Hide friendly player names | Hides the names over other friendly players' heads (your own name and enemy names stay) |
-| But still show names for: Guild / Raid / Party members / Friends | Keeps the names of the players you tick (Friends: your in-game friends list). The game can only show or hide all friendly player names, so Range Forever turns on friendly nameplates, fades their bars out and shows just the name, in class colour. These names only show within nameplate range. Inside dungeons and raids the game doesn't let addons change friendly nameplates: there everyone's name shows if Party or Raid members is ticked, and no names otherwise. Changes made in combat apply when combat ends |
 | Fast loot | Off by default. Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once, so you still open each one |
 
 ## Ready icon slots
