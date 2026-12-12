@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0-beta - Mount swap and item lock
+
+### Added
+- **Swap trinkets when mounted** (Extra tab): drag a trinket, such as Carrot on a Stick, onto the upper or lower trinket slot. It goes on when you mount, and the trinket you wore goes back on when you dismount. A swap blocked by combat or death happens as soon as it can.
+- **Swap back when I target an enemy** (Extra tab): while mounted, targeting an enemy puts your own trinkets back on before the fight.
+- **Item lock** (Extra tab): Alt+Right-click a bag item to lock it. A locked item can't be sold to a vendor or destroyed, and one sold anyway is bought back at once. Locked items can still be moved in your bags or to the bank.
+
+### Changed
+- The **Killing blow alert** settings moved from the General tab to the Extra tab, next to Looting.
+- The General tab is reordered (When, Display, Position) and spaced out to fill the window, and the ready-icon slots line up with the buttons on the left.
+- Ready-icon and mount trinket slots keep their frame when a spell or trinket is placed.
+- Less work per update: the ready icon checks range and target type before cooldowns, spell ranges are re-read only for spells that can be range-checked, and the distance number no longer hides "yd" on every frame while there is no reading. About 80% less memory churn while a target is selected.
+
 ## 0.5.1-beta - Hotfix
 
 ### Fixed

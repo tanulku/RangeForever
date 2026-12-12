@@ -293,9 +293,11 @@ local function Draw(elapsed)
     if shownText ~= "?" then
       shownText = "?"
       shownWhole = nil
-      for _, f in ipairs(counters) do f.text:SetText("?") end
+      for _, f in ipairs(counters) do
+        f.text:SetText("?")
+        f.unit:Hide()
+      end
     end
-    for _, f in ipairs(counters) do f.unit:Hide() end
     return
   end
   shown = shown and shown + (goal - shown) * math.min(1, elapsed * GLIDE) or goal

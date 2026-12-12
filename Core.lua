@@ -38,6 +38,9 @@ ns.DEFAULTS = {
   killAlert = false,    -- banner and sound when you land a killing blow on an enemy player
   killSound = true,     -- Northshire Abbey bell with the killing blow alert
   fastLoot = false,     -- take everything from a corpse at once (Loot.lua)
+  mountSwap = true,     -- wear the mount trinkets picked in the Extra tab while mounted (MountSwap.lua)
+  mountSwapTarget = true, -- put your own trinkets back when you target an enemy while mounted
+  itemLock = true,      -- Alt+Right-click locks bag items against selling and destroying (ItemLock.lua)
 }
 
 -- Removed name features (Hide friendly player names, Show my guild members' names, the guild
@@ -150,6 +153,8 @@ function ns:ApplySettings()
   ns.CastBar:ApplySettings()
   ns.KillingBlow:ApplySettings()
   ns.Minimap:Init()
+  ns.MountSwap:Update()
+  ns.ItemLock:Refresh()
 end
 
 ---------------------------------------------------------------------------

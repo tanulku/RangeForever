@@ -17,5 +17,7 @@ Display.lua
 CastBar.lua
 KillingBlow.lua
 Loot.lua
+ItemLock.lua
+MountSwap.lua
 Options.lua
 Minimap.lua

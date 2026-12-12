@@ -36,7 +36,6 @@ Type `/rf` to open the settings at any time, even with the minimap button hidden
 | Show the ready icon | The spell icon next to the number (see below) |
 | Show on friendly targets | Off: the counter shows only on enemies |
 | Only in combat | The counter shows only in combat (the cast bar still shows) |
-| Killing blow alert | Off by default. A "Killing Blow!" banner under your character, when you land the killing blow on an enemy player. Forever keeps the combat log to itself and hides who killed whom in battlegrounds, so after each kill the alert checks whether your lifetime Total Killing Blows statistic went up (the method KillingBlow_Enhanced uses) together with an honourable kill; teammates' kills and pets don't trigger it. **Play a sound** (on by default) rings the Northshire Abbey bell with it. **Test** shows it once |
 
 ### Extra tab
 The **Extra** tab (top right of the settings window) holds experimental options.
@@ -44,6 +43,10 @@ The **Extra** tab (top right of the settings window) holds experimental options.
 | Option | What it does |
 |---|---|
 | Fast loot | Off by default. Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once, so you still open each one |
+| Killing blow alert | Off by default. A "Killing Blow!" banner under your character, when you land the killing blow on an enemy player. Forever keeps the combat log to itself and hides who killed whom in battlegrounds, so after each kill the alert checks whether your lifetime Total Killing Blows statistic went up (the method KillingBlow_Enhanced uses) together with an honourable kill; teammates' kills and pets don't trigger it. **Play a sound** (on by default) rings the Northshire Abbey bell with it. **Test** shows it once |
+| Swap trinkets when mounted | On by default; does nothing until you drag a trinket (such as Carrot on a Stick) onto the upper or lower trinket slot. It goes on when you mount, and the trinket you wore goes back on when you dismount. The picks are saved per character. The game doesn't allow trinket swaps in combat or while dead, so a swap that has to wait happens the moment it can. Equipping an on-use trinket starts a 30 second cooldown on it |
+| Swap back when I target an enemy | On by default. While mounted, targeting an enemy puts your own trinkets back on before the fight starts |
+| Lock items with Alt+Right-click | On by default. Alt+Right-click an item in your bags to lock or unlock it; a padlock marks it and its tooltip says so. A locked item can't be sold to a vendor (one sold anyway, for example by a junk seller addon, is bought back at once) or destroyed (the delete popup closes and the item goes back to your bag). You can still move a locked item in your bags or to the bank. Locks are saved per character and cover every copy of the item. **Unlock all** clears them. Works in the game's own bags and in most bag addons. If BagItemLock is also installed, both lock on the same click: turn one of them off |
 
 ## Ready icon slots
 The icon next to the number suggests what to cast. In the settings window (right column) there are **10 slots**, like an action bar:

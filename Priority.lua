@@ -130,30 +130,33 @@ end
 
 -- Can the spell be used on the target right now? state is the counter's colour band, so a melee
 -- ability only counts in real melee range.
+-- Cheapest checks first: the cooldown lookup comes last, as the game hands back a new table for it.
 local function Usable(id, ready, state, hostile)
   local f = Facts(id)
   if not f then return false end
-  if not ready(id) then return false end
+  local harmful, maxRange = f.harmful, f.maxRange
+  if f.trap then
+    if not (hostile and state == "melee") then return false end
+  else
+    if harmful and not hostile then return false end
+    if f.helpful and not harmful and hostile then return false end
+    local v = C_Spell.IsSpellInRange(id, "target")
+    if issecret(v) then v = nil end
+    if v == false or v == 0 then return false end
+    if v == nil then
+      -- No answer: a spell with a reach can't be cast on this target; one without (a self buff)
+      -- can always be used.
+      if maxRange ~= 0 or harmful then return false end
+    elseif harmful and maxRange == 0 and state ~= "melee" then
+      -- Some melee abilities answer "in range" at any distance; trust the counter instead.
+      return false
+    end
+  end
   if C_Spell.IsSpellUsable then
     local ok = C_Spell.IsSpellUsable(id)
     if ok ~= nil and not issecret(ok) and not ok then return false end
   end
-  if f.trap then return hostile and state == "melee" end
-  local harmful, helpful = f.harmful, f.helpful
-  if harmful and not hostile then return false end
-  if helpful and not harmful and hostile then return false end
-  local maxRange = f.maxRange
-  local v = C_Spell.IsSpellInRange(id, "target")
-  if issecret(v) then v = nil end
-  if v == false or v == 0 then return false end
-  if v == nil then
-    -- No answer: a spell with a reach can't be cast on this target; one without (a self buff)
-    -- can always be used.
-    return maxRange == 0 and not harmful
-  end
-  -- Some melee abilities answer "in range" at any distance; trust the counter instead.
-  if harmful and maxRange == 0 then return state == "melee" end
-  return true
+  return ready(id) and true or false
 end
 
 -- The spell ID to show: the first slot you can use on the target right now.

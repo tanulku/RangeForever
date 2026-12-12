@@ -166,11 +166,12 @@ function R:Build()
     local info = C_Spell.GetSpellInfo(id)
     if info and not seen[info.name] then
       seen[info.name] = true
-      spells[#spells + 1] = {
-        id = id, name = info.name,
-        harm = C_Spell.IsSpellHarmful(id), help = C_Spell.IsSpellHelpful(id),
-      }
-      ReadRanges(spells[#spells])
+      -- Only harmful and helpful spells are ever checked (see Measure).
+      local harm, help = C_Spell.IsSpellHarmful(id), C_Spell.IsSpellHelpful(id)
+      if harm or help then
+        spells[#spells + 1] = { id = id, name = info.name, harm = harm, help = help }
+        ReadRanges(spells[#spells])
+      end
     end
   end
   rangesAt = GetTime()

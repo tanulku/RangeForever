@@ -1,0 +1,120 @@
+-- RangeForever - Mount swap (Extra tab): puts on the trinkets you picked when you mount, and the
+-- trinkets you wore back on when you dismount. The game blocks gear swaps in combat and while dead,
+-- so a swap that has to wait happens the moment it can.
+
+local ADDON, ns = ...
+
+local M = {}
+ns.MountSwap = M
+
+-- Upper and lower trinket slots on the character window.
+M.SLOTS = { 13, 14 }
+local MAX_TRIES = 3
+
+local function CharDB()
+  RangeForeverCharDB = RangeForeverCharDB or {}
+  local c = RangeForeverCharDB
+  c.mountTrinkets = c.mountTrinkets or {}
+  -- [slot] = { worn = the item to put back (nil: the slot was empty), put = the mount trinket }.
+  -- Saved, so a /reload or logout while mounted still puts your trinkets back.
+  c.mountSaved = c.mountSaved or {}
+  return c
+end
+
+local function Count(id)
+  local fn = C_Item and C_Item.GetItemCount or GetItemCount
+  return fn and fn(id) or 0
+end
+
+local function Equip(id, slot)
+  local fn = C_Item and C_Item.EquipItemByName or EquipItemByName
+  fn(id, slot)
+end
+
+function M.IsTrinket(id)
+  local fn = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+  if not (fn and id) then return false end
+  return select(4, fn(id)) == "INVTYPE_TRINKET"
+end
+
+function M.Icon(id)
+  if not id then return nil end
+  if C_Item and C_Item.GetItemIconByID then return C_Item.GetItemIconByID(id) end
+  return GetItemIcon and GetItemIcon(id)
+end
+
+function M:Get(slot)
+  return CharDB().mountTrinkets[slot]
+end
+
+function M:Set(slot, id)
+  CharDB().mountTrinkets[slot] = id
+  self:Update()
+end
+
+local function HostileTarget()
+  return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+end
+
+function M:Wanted()
+  if not (ns.db and ns.db.mountSwap) or not IsMounted() then return false end
+  if ns.db.mountSwapTarget and HostileTarget() then return false end
+  return true
+end
+
+local lastWant, tries, retrying = nil, 0, false
+
+function M:Update()
+  if not ns.db then return end
+  -- PLAYER_REGEN_ENABLED and PLAYER_UNGHOST / PLAYER_ALIVE call back once a swap can happen.
+  if InCombatLockdown() or UnitIsDeadOrGhost("player") then return end
+  local want = self:Wanted()
+  if want ~= lastWant then lastWant, tries = want, 0 end
+  local c = CharDB()
+  local busy = GetCursorInfo() ~= nil
+  for _, slot in ipairs(M.SLOTS) do
+    local put, saved = c.mountTrinkets[slot], c.mountSaved[slot]
+    local worn = GetInventoryItemID("player", slot)
+    if busy or (IsInventoryItemLocked and IsInventoryItemLocked(slot)) then
+      busy = true
+    elseif want and put then
+      if worn ~= put and Count(put) > 0 then
+        if saved then saved.put = put else c.mountSaved[slot] = { worn = worn, put = put } end
+        Equip(put, slot)
+        busy = true
+      end
+    elseif saved then
+      if worn == saved.put and saved.worn and Count(saved.worn) > 0 then
+        Equip(saved.worn, slot)
+        busy = true
+      else
+        -- Put back, swapped by hand, or the item is gone: nothing left to restore.
+        c.mountSaved[slot] = nil
+      end
+    end
+  end
+  -- Swaps land a moment later: check again to confirm them, or retry one that didn't happen.
+  if busy and not retrying and tries < MAX_TRIES then
+    tries, retrying = tries + 1, true
+    C_Timer.After(1, function()
+      retrying = false
+      M:Update()
+    end)
+  end
+end
+
+local mounted
+local f = CreateFrame("Frame")
+f:SetScript("OnEvent", function(_, event)
+  if event == "UNIT_AURA" or event == "PLAYER_MOUNT_DISPLAY_CHANGED" then
+    local now = IsMounted() and true or false
+    if now == mounted then return end
+    mounted = now
+  end
+  M:Update()
+end)
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_TARGET_CHANGED",
+  "PLAYER_REGEN_ENABLED", "PLAYER_UNGHOST", "PLAYER_ALIVE" }) do
+  pcall(f.RegisterEvent, f, ev)
+end
+f:RegisterUnitEvent("UNIT_AURA", "player")
