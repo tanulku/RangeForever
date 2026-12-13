@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0-beta - World glow
+
+### Added
+- **World** tab: **Glow on herbs, ore, chests and quest objects near me**. A line of light with a golden core rises from a useful object near you, glowing in its colour (gold quest objective, green herb, orange ore, blue chest). Faint from up to 15 yards away; once you're close enough to use it, it turns bright and breathes. In reach, herbs and ore your skill is too low for turn to a still beam in soft red to orange. Hovering a useful object with the mouse, however far, marks it at the cursor.
+- **Play a sound when an object lights up**, with **Same object pings again after** (2 seconds to 5 minutes).
+- `/rf worlddebug`: what the world glow sees, and a live trace of what it does.
+
+### Changed
+- While the world glow is on, the game looks for interact objects all around you up to 15 yards and gives the one it picks a nameplate, and its interact icon over NPCs is hidden. Your own settings are put back when you turn the glow off or log out.
+
 ## 0.6.0-beta - Mount swap and item lock
 
 ### Added

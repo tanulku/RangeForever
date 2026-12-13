@@ -48,6 +48,13 @@ The **Extra** tab (top right of the settings window) holds experimental options.
 | Swap back when I target an enemy | On by default. While mounted, targeting an enemy puts your own trinkets back on before the fight starts |
 | Lock items with Alt+Right-click | On by default. Alt+Right-click an item in your bags to lock or unlock it; a padlock marks it and its tooltip says so. A locked item can't be sold to a vendor (one sold anyway, for example by a junk seller addon, is bought back at once) or destroyed (the delete popup closes and the item goes back to your bag). You can still move a locked item in your bags or to the bank. Locks are saved per character and cover every copy of the item. **Unlock all** clears them. Works in the game's own bags and in most bag addons. If BagItemLock is also installed, both lock on the same click: turn one of them off |
 
+### World tab
+| Option | What it does |
+|---|---|
+| Glow on herbs, ore, chests and quest objects near me | On by default. A line of light with a golden core rises from a useful object near you, glowing in its colour: gold for an object of a quest objective you haven't finished, green for a herb, orange for ore, blue for a chest. From up to 15 yards away it shows faint; once you're close enough to use the object it turns bright and keeps breathing. Its size never changes. Once you're in reach, a herb or ore vein your skill is too low for turns to a still beam, soft red to orange. Mailboxes and other objects don't glow; nothing shows in combat. Hover a useful object with the mouse, however far, and a see-through ring with a turning star marks it at the cursor. It lights the object your Interact key would use: while it's on, the game looks for that object all around you up to 15 yards, also before you're in reach, and gives it a nameplate (the game's small interact icon shows above it); the game's interact icon over NPCs is hidden meanwhile. Your own settings for this are put back when you turn it off or log out, and never changed in combat |
+| Play a sound when an object lights up | Off by default. A short ping each time the light lands on an object near you. Ticking it plays the ping once |
+| Same object pings again after | 2 seconds by default (up to 5 minutes). Walking away from an object and back sooner than this stays quiet; other objects still ping. Greyed out while the sound is off |
+
 ## Ready icon slots
 The icon next to the number suggests what to cast. In the settings window (right column) there are **10 slots**, like an action bar:
 - **Drag spells** onto them from your spellbook or action bars. Any class, any spell: shots, melee abilities, heals, self-buffs.
@@ -71,6 +78,7 @@ Click **Unlock to move** in the settings (or left-click the minimap button, or `
 | `/rf unlock` / `/rf lock` | Drag the indicator / lock it again |
 | `/rf reset` | Put the indicator back above your character |
 | `/rf list` | The range bracket and every check with its answer for your current target |
+| `/rf worlddebug` | Prints what the world glow sees on the object near you (its kind, nameplate, in reach, lit) and the game settings it uses, and turns on a live trace of what it does (light on, in reach, sound, light off). Type it again to stop the trace |
 | `/rf kbdebug` | Prints what the game reports around kills (kill events and your Total Killing Blows statistic), with times, to check the killing blow alert against the combat log |
 | `/rf help` | List the commands |
 

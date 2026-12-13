@@ -274,6 +274,53 @@ local function PlaceStepper(parent)
 end
 
 -- "Height   [-]  +0  [+]": moves the counter above your target's nameplate up or down.
+-- "Same object pings again after   [-]  2 s  [+]"
+local PING_AGAIN = { 2, 5, 10, 15, 30, 60, 120, 300 }
+local function PingStepper(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(STEPPER_W + 70, 24)
+  f:EnableMouse(true)
+  local label = Text(f, 12, C.INK)
+  label:SetPoint("LEFT")
+  label:SetText("Same object pings again after")
+  local plus = Button(f, "+", 24)
+  plus:SetPoint("RIGHT")
+  local value = Text(f, 12, C.INK, false, "CENTER")
+  value:SetWidth(STEPPER_VALUE_W)
+  value:SetPoint("RIGHT", plus, "LEFT", -6, 0)
+  local minus = Button(f, "-", 24)
+  minus:SetPoint("RIGHT", value, "LEFT", -6, 0)
+  local function Index()
+    local v = ns.db.worldPingAgain or PING_AGAIN[1]
+    for i, s in ipairs(PING_AGAIN) do
+      if s >= v then return i end
+    end
+    return #PING_AGAIN
+  end
+  function f:Refresh()
+    local s = PING_AGAIN[Index()]
+    value:SetText(s < 60 and (s .. " s") or ((s / 60) .. " min"))
+    local on = ns.db.worldSound
+    minus:SetEnabled(on)
+    plus:SetEnabled(on)
+    f:SetAlpha(on and 1 or 0.45)
+  end
+  local function Step(d)
+    local i = math.max(1, math.min(#PING_AGAIN, Index() + d))
+    Set("worldPingAgain", PING_AGAIN[i])
+    f:Refresh()
+  end
+  minus:SetScript("OnClick", function() Step(-1) end)
+  plus:SetScript("OnClick", function() Step(1) end)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("How long before the same object can ping again. Walking away and back sooner stays quiet; other objects still ping.", 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return f
+end
+
 local function HeightStepper(parent)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(STEPPER_W, 24)
@@ -663,16 +710,42 @@ local function Build()
   end
   O.lockCount = Track(lockCount)
 
+  -- World tab
+  local world = Page(frame)
+  world:SetAllPoints(page)
+  world:Hide()
+
+  h = Heading(world, "Objects near you", 18, -14, 662)
+  local worldOn = Track(Check(world, "Glow on herbs, ore, chests and quest objects near me", "world",
+    "A line of light on the object, faint from up to 15 yards away, bright and breathing once you're close enough to use it."))
+  worldOn:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
+  local worldSound = Track(Check(world, "Play a sound when an object lights up", "worldSound", "A short ping each time the light lands on an object near you."))
+  worldSound:SetPoint("TOPLEFT", worldOn, "BOTTOMLEFT", 0, -8)
+  local pingAgain = Track(PingStepper(world))
+  pingAgain:SetPoint("TOPLEFT", worldSound, "BOTTOMLEFT", 4, -8)
+  worldSound:HookScript("OnClick", function(self)
+    if self:GetChecked() then ns.World:Ping() end
+    pingAgain:Refresh()
+  end)
+  local worldNote = Text(world, 11, C.INK_MUTED)
+  worldNote:SetPoint("TOPLEFT", pingAgain, "BOTTOMLEFT", -2, -10)
+  worldNote:SetWidth(650)
+  worldNote:SetSpacing(3)
+  worldNote:SetText("A line of light with a golden core rises from the object, glowing in its colour: gold for an unfinished quest objective, green for a herb, orange for ore, blue for a chest. Once you're in reach, a herb or ore vein your skill is too low for turns soft red to orange. Mailboxes and other objects don't glow. Hidden in combat.\n\nIt lights the object your Interact key would use. While this is on, the game looks for it all around you up to 15 yards and gives it a nameplate; your own settings are put back when you turn this off or log out.")
+
   local tabs = {}
   local function Select(which)
     page:SetShown(which == 1)
     exp:SetShown(which == 2)
+    world:SetShown(which == 3)
     for i, b in ipairs(tabs) do
       if i == which then b:LockHighlight() else b:UnlockHighlight() end
     end
   end
+  tabs[3] = Button(header, "World", 90, function() Select(3) end)
+  tabs[3]:SetPoint("RIGHT", -12, 0)
   tabs[2] = Button(header, "Extra", 90, function() Select(2) end)
-  tabs[2]:SetPoint("RIGHT", -12, 0)
+  tabs[2]:SetPoint("RIGHT", tabs[3], "LEFT", -6, 0)
   tabs[1] = Button(header, "General", 90, function() Select(1) end)
   tabs[1]:SetPoint("RIGHT", tabs[2], "LEFT", -6, 0)
   Select(1)

@@ -41,6 +41,9 @@ ns.DEFAULTS = {
   mountSwap = true,     -- wear the mount trinkets picked in the Extra tab while mounted (MountSwap.lua)
   mountSwapTarget = true, -- put your own trinkets back when you target an enemy while mounted
   itemLock = true,      -- Alt+Right-click locks bag items against selling and destroying (ItemLock.lua)
+  world = true,         -- a glow on a useful object near you (World.lua)
+  worldSound = false,   -- a ping when the light lands on an object
+  worldPingAgain = 2,   -- s; the same object pings again only after this long
 }
 
 -- Removed name features (Hide friendly player names, Show my guild members' names, the guild
@@ -155,6 +158,7 @@ function ns:ApplySettings()
   ns.Minimap:Init()
   ns.MountSwap:Update()
   ns.ItemLock:Refresh()
+  ns.World:Apply()
 end
 
 ---------------------------------------------------------------------------
@@ -296,6 +300,8 @@ SlashCmdList.RANGEFOREVER = function(msg)
     ns:ResetPosition()
   elseif msg == "kbdebug" then
     ns.KillingBlow:ToggleDebug()
+  elseif msg == "worlddebug" then
+    ns.World:Debug()
   elseif msg == "" or msg == "settings" or msg == "options" then
     ns.Options:Toggle()
   else
@@ -303,5 +309,6 @@ SlashCmdList.RANGEFOREVER = function(msg)
     print("  /rf - settings   /rf unlock - drag the indicator   /rf lock - lock it   /rf reset - back to default")
     print("  /rf list - every range check for your target")
     print("  /rf kbdebug - print what the game reports around killing blows")
+    print("  /rf worlddebug - what the world glow sees on the object near you")
   end
 end
