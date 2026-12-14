@@ -731,7 +731,7 @@ local function Build()
   worldNote:SetPoint("TOPLEFT", pingAgain, "BOTTOMLEFT", -2, -10)
   worldNote:SetWidth(650)
   worldNote:SetSpacing(3)
-  worldNote:SetText("A floating crystal hangs over a herb, an ore vein, a chest or an object for an unfinished quest objective. Blue: you can use it. Red: your skill is too low (shown once you're in reach). Black: a herb or ore vein whose profession you haven't learned. Turn away and it stays where it was for 3 seconds while you stand still; moving ends it. Mailboxes and other objects get none. Hidden in combat.\n\nIt marks the object your Interact key would use, in front of you as far as the game allows (about 15 yards). While this is on, the game gives that object a nameplate; your own settings are put back when you turn this off or log out.")
+  worldNote:SetText("A floating crystal hangs over a herb, an ore vein, a chest or an object for an unfinished quest objective. Blue: you can use it. Red: your skill is too low (shown once you're in reach). Black: a herb or ore vein whose profession you haven't learned. Turn away and it stays where it was for 2 seconds while you stand still; moving ends it. Mailboxes and other objects get none. Hidden in combat.\n\nIt marks the object your Interact key would use, in front of you as far as the game allows (about 15 yards). While this is on, the game gives that object a nameplate; your own settings are put back when you turn this off or log out.")
 
   local tabs = {}
   local function Select(which)

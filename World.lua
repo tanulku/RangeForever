@@ -55,7 +55,7 @@ local JEWEL_FOV = math.rad(30)
 local JEWEL_DISTANCE = JEWEL_SPAN / 2 / math.tan(JEWEL_FOV / 2)
 local JEWEL_RISE = 75                           -- px; the jewel's middle above the object
 local CHECK_EVERY = 0.15  -- s; the range check while an object is lit
-local HOLD = 3            -- s; how long the crystal stays put after the game drops its object
+local HOLD = 2            -- s; how long the crystal stays put after the game drops its object
 local PING = 3175         -- the map ping, where the game's own name for it is missing
 -- The same object pings again only after ns.db.worldPingAgain seconds (World tab); never sooner than
 -- this, which guards against a double ping when the game re-picks the same object.
@@ -178,7 +178,7 @@ local glow, driver
 local plate, kind, blocked, inRange, seen
 -- While held: the crystal stays where it was until holdUntil (GetTime()); litGUID is the object lit,
 -- heldGUID the one held, heldPlate the nameplate it stays pinned to.
-local holdUntil, litGUID, heldGUID, heldPlate
+local holdUntil, litGUID, heldGUID, heldPlate, lootedGUID
 local waitingPlate = false
 local since = 0
 -- /rf worlddebug also turns on a trace in chat of what the glow does, as it happens.
@@ -280,7 +280,7 @@ end
 local function Release(why, ...)
   if plate or holdUntil then Trace("light off: " .. (why or "?"), ...) end
   plate, kind, blocked, inRange, seen = nil, nil, nil, nil, nil
-  holdUntil, litGUID, heldGUID, heldPlate = nil, nil, nil, nil
+  holdUntil, litGUID, heldGUID, heldPlate, lootedGUID = nil, nil, nil, nil, nil
   if glow then
     glow:Hide()
     glow:ClearAllPoints()
@@ -304,6 +304,7 @@ end
 local function Hold(why, ...)
   if holdUntil then return end
   if not (plate and glow and glow:IsShown()) then return Release(why, ...) end
+  if litGUID and litGUID == lootedGUID then return Release("object was looted") end
   if Moving() then return Release(why .. ", while you move", ...) end
   Trace("held: " .. why, ...)
   heldPlate, plate, inRange, seen = plate, nil, nil, nil
@@ -426,6 +427,7 @@ local function Attach(newPlate, newKind, newBlocked)
     local ping = ns.db.worldSound
     local who = UnitGUID(UNIT)
     if issecret(who) then who = nil end
+    if who ~= litGUID then lootedGUID = nil end
     back = back and who ~= nil and who == heldGUID
     litGUID, heldGUID = who, nil
     local now = GetTime()
@@ -599,7 +601,7 @@ end
 -- Events
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
-for _, ev in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
+for _, ev in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "LOOT_READY",
   "QUEST_LOG_UPDATE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT",
   "WORLD_CURSOR_TOOLTIP_UPDATE", "SKILL_LINES_CHANGED", "PLAYER_STARTED_MOVING" }) do
   pcall(events.RegisterEvent, events, ev)
@@ -616,6 +618,21 @@ events:SetScript("OnEvent", function(_, event, unit)
     if ns.db then W:Restore() end
   elseif event == "WORLD_CURSOR_TOOLTIP_UPDATE" then
     W:Hover()
+  elseif event == "LOOT_READY" then
+    local guid = heldGUID or litGUID
+    local count = GetNumLootItems and GetNumLootItems()
+    if guid and GetLootSourceInfo and not issecret(count) and type(count) == "number" then
+      for i = 1, count do
+        local sources = { GetLootSourceInfo(i) }
+        for j = 1, #sources, 2 do
+          if not issecret(sources[j]) and sources[j] == guid then
+            lootedGUID = guid
+            if holdUntil then Release("object was looted") end
+            return
+          end
+        end
+      end
+    end
   elseif event == "QUEST_LOG_UPDATE" then
     objectivesDirty = true
     if not questLookSoon then

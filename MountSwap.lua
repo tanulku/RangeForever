@@ -86,11 +86,15 @@ function M:Update()
   local want = self:Wanted()
   if want ~= lastWant then lastWant, tries = want, 0 end
   local c = CharDB()
-  local busy = GetCursorInfo() ~= nil
+  local cursor = GetCursorInfo and GetCursorInfo()
+  local busy = cursor ~= nil
   local occupied, wait = Occupied(), false
   for _, slot in ipairs(M.SLOTS) do
     local put, saved = c.mountTrinkets[slot], c.mountSaved[slot]
     local worn = GetInventoryItemID("player", slot)
+    if issecret(worn) or issecret(put) or issecret(saved and saved.put) or issecret(saved and saved.worn) then
+      return
+    end
     if busy or (IsInventoryItemLocked and IsInventoryItemLocked(slot)) then
       busy = true
     elseif want and put then
@@ -149,7 +153,9 @@ f:SetScript("OnEvent", function(_, event)
   M:Update()
 end)
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_TARGET_CHANGED",
-  "PLAYER_REGEN_ENABLED", "PLAYER_UNGHOST", "PLAYER_ALIVE" }) do
+  "PLAYER_REGEN_ENABLED", "PLAYER_UNGHOST", "PLAYER_ALIVE", "LOOT_CLOSED", "BAG_UPDATE_DELAYED",
+  "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
+  "UNIT_SPELLCAST_CHANNEL_STOP" }) do
   pcall(f.RegisterEvent, f, ev)
 end
 f:RegisterUnitEvent("UNIT_AURA", "player")

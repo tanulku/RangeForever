@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1
+
+### Fixed
+- A gathered object no longer keeps its crystal for the usual hold time after the game drops it.
+- Mount trinket swaps retry after casting, channeling, looting and bag updates.
+
+### Changed
+- The crystal is held for 2 seconds instead of 3 when you turn away from an object.
+
 ## 0.8.0-beta - World crystal
 
 ### Changed
