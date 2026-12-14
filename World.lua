@@ -56,6 +56,7 @@ local JEWEL_DISTANCE = JEWEL_SPAN / 2 / math.tan(JEWEL_FOV / 2)
 local JEWEL_RISE = 75                           -- px; the jewel's middle above the object
 local CHECK_EVERY = 0.15  -- s; the range check while an object is lit
 local HOLD = 2            -- s; how long the crystal stays put after the game drops its object
+local FADE = 0.8          -- s; how long the crystal takes to fade out once its object is looted
 local PING = 3175         -- the map ping, where the game's own name for it is missing
 -- The same object pings again only after ns.db.worldPingAgain seconds (World tab); never sooner than
 -- this, which guards against a double ping when the game re-picks the same object.
@@ -163,11 +164,48 @@ local function ReadObjectives()
   end
 end
 
--- The unfinished quest objective that names this object ("5/6 Scarlet Dart Tuber"), or nil.
+local SKIP_WORDS = { ["the"] = true, ["of"] = true, ["and"] = true }
+
+local function Words(text)
+  local words = {}
+  for word in text:lower():gmatch("[^%s%p%d]+") do
+    if #word >= 2 and not SKIP_WORDS[word] then words[#words + 1] = word end
+  end
+  return words
+end
+
+-- "crystal" stands for "crystallized", "crystals": the shorter word starts the longer one.
+local function SameWord(a, b)
+  if a == b then return true end
+  if #a > #b then a, b = b, a end
+  return #a >= 5 and b:sub(1, #a) == a
+end
+
+-- Does this objective text name the object? Either its whole name ("5/6 Scarlet Dart Tuber"), or every
+-- word of it in some form: the object "Crystallized Fel-Slime" gives "Fel-Slime Crystal: 0/8".
+function W.Names(name, text)
+  if text:find(name, 1, true) then return true end
+  local mine = Words(name)
+  if #mine == 0 then return false end
+  local theirs = Words(text)
+  for _, word in ipairs(mine) do
+    local found = false
+    for _, other in ipairs(theirs) do
+      if SameWord(word, other) then
+        found = true
+        break
+      end
+    end
+    if not found then return false end
+  end
+  return true
+end
+
+-- The unfinished quest objective that names this object, or nil.
 local function QuestObjective(name)
   if objectivesDirty then ReadObjectives() end
   for _, text in ipairs(objectiveTexts) do
-    if text:find(name, 1, true) then return text end
+    if W.Names(name, text) then return text end
   end
 end
 
@@ -181,6 +219,10 @@ local plate, kind, blocked, inRange, seen
 local holdUntil, litGUID, heldGUID, heldPlate, lootedGUID
 local waitingPlate = false
 local since = 0
+-- Fading out (a looted object): when it began and the jewel's alpha then.
+local fadeStart, fadeFrom
+local jewelAlpha = 1
+local Release
 -- /rf worlddebug also turns on a trace in chat of what the glow does, as it happens.
 local trace = false
 local polls, lastRaw = 0, nil   -- range checks run, and the game's last answer (for /rf worlddebug)
@@ -264,6 +306,15 @@ local function Build()
   driver = CreateFrame("Frame", nil, UIParent)
   driver:Hide()
   driver:SetScript("OnUpdate", function(_, elapsed)
+    if fadeStart then
+      local t = (GetTime() - fadeStart) / FADE
+      if t >= 1 then
+        fadeStart = nil
+        return Release()
+      end
+      pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, fadeFrom * (1 - t))
+      return
+    end
     since = since + elapsed
     if since >= CHECK_EVERY then
       since = 0
@@ -277,15 +328,29 @@ local function Build()
 end
 
 -- why: for the /rf worlddebug trace, what made the light go off (a format, with its values).
-local function Release(why, ...)
+-- While fading, the crystal stays on screen until the fade is over.
+function Release(why, ...)
   if plate or holdUntil then Trace("light off: " .. (why or "?"), ...) end
   plate, kind, blocked, inRange, seen = nil, nil, nil, nil, nil
   holdUntil, litGUID, heldGUID, heldPlate, lootedGUID = nil, nil, nil, nil, nil
-  if glow then
+  if glow and not fadeStart then
     glow:Hide()
     glow:ClearAllPoints()
     driver:Hide()
   end
+end
+
+local function JewelAlpha(a)
+  jewelAlpha = a
+  pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, a)
+end
+
+-- The object was looted: the crystal fades out where it was, rather than going at once.
+local function Fade(why, ...)
+  if fadeStart or not (plate or holdUntil) or not (glow and glow:IsShown()) then return Release(why, ...) end
+  fadeStart, fadeFrom = GetTime(), jewelAlpha
+  Release(why, ...)
+  driver:Show()
 end
 
 -- Walking, jumping, falling, swimming or flying.
@@ -304,12 +369,12 @@ end
 local function Hold(why, ...)
   if holdUntil then return end
   if not (plate and glow and glow:IsShown()) then return Release(why, ...) end
-  if litGUID and litGUID == lootedGUID then return Release("object was looted") end
+  if litGUID and litGUID == lootedGUID then return Fade("object was looted") end
   if Moving() then return Release(why .. ", while you move", ...) end
   Trace("held: " .. why, ...)
   heldPlate, plate, inRange, seen = plate, nil, nil, nil
   heldGUID, holdUntil = litGUID, GetTime() + HOLD
-  pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, 0.35)
+  JewelAlpha(0.35)
 end
 
 function W:CheckHold()
@@ -356,7 +421,7 @@ end
 
 -- After you learn or drop a profession, the crystal on screen follows.
 function W:Repaint()
-  if glow and glow.crystal and glow:IsShown() then Paint() end
+  if glow and glow.crystal and glow:IsShown() and not fadeStart then Paint() end
 end
 
 -- The map ping: by the game's name for it, its number, or its file.
@@ -372,7 +437,7 @@ local function Look(near)
   local lit = near and not blocked
   local alpha = lit and 1 or 0.35
   Trace("%s%s", near and "in reach" or "out of reach", blocked and ", can't use it yet" or "")
-  pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, alpha)
+  JewelAlpha(alpha)
 end
 
 -- A change shows once two checks in a row agree, so standing on the edge of reach doesn't flicker.
@@ -405,6 +470,7 @@ end
 
 local function Attach(newPlate, newKind, newBlocked)
   if not glow then Build() end
+  fadeStart = nil
   -- The game can't draw the crystal here: nothing to show.
   if not glow.crystal then return Release("the game can't draw the crystal") end
   -- Already lit just like this (another event, same object): nothing changes.
@@ -459,7 +525,10 @@ end
 -- The object the game picked for your Interact key changed (or its nameplate, the quest log, combat).
 function W:Evaluate()
   waitingPlate = false
-  if not (ns.db and ns.db.world) or InCombatLockdown() then return Release("turned off, or in combat") end
+  if not (ns.db and ns.db.world) or InCombatLockdown() then
+    fadeStart = nil
+    return Release("turned off, or in combat")
+  end
   if not (UnitIsGameObject and UnitIsGameObject(UNIT) == true) then
     if not (plate or holdUntil) then return Release() end
     local other = UnitName(UNIT)
@@ -627,7 +696,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         for j = 1, #sources, 2 do
           if not issecret(sources[j]) and sources[j] == guid then
             lootedGUID = guid
-            if holdUntil then Release("object was looted") end
+            if holdUntil then Fade("object was looted") end
             return
           end
         end

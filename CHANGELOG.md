@@ -1,13 +1,15 @@
 # Changelog
 
-## 0.8.1
+## 0.8.2-beta - Quest objects and fade out
 
 ### Fixed
 - A gathered object no longer keeps its crystal for the usual hold time after the game drops it.
 - Mount trinket swaps retry after casting, channeling, looting and bag updates.
+- A quest object named differently from the item it gives now gets its crystal ("Crystallized Fel-Slime" for "Fel-Slime Crystal").
 
 ### Changed
 - The crystal is held for 2 seconds instead of 3 when you turn away from an object.
+- A looted object's crystal fades out over 0.8 seconds instead of vanishing at once.
 
 ## 0.8.0-beta - World crystal
 
