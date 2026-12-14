@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0-beta - World crystal
+
+### Changed
+- **World** tab: the line of light is replaced by a **floating crystal**, the game's own jewel, over a useful object near you. **Blue** when you can use it, **red** when your skill is too low (the game tells this once you're in reach), **black** for a herb or ore vein whose profession you haven't learned. Faint from a distance, bright once you're close enough to use it. The coloured glow and the breathing are gone. The setting is now called **Crystal on herbs, ore, chests and quest objects near me**.
+- Turn away and the game drops the object: the crystal stays where it was, faint, for 3 seconds while you stand still. Moving ends it at once. The same object back in that time takes the crystal again without a new ping.
+- The game is asked to look for objects up to 30 yards (was 15). How far it really looks is up to the game: about 15 yards.
+
+### Fixed
+- A herb you can pick no longer flashes red for a moment while you pick it.
+- **Mount trinket swap**: clicking a herb (or anything you gather) from your mount no longer leaves the mount trinket on. The game refuses the swap while you gather; it now waits until you've finished casting and looting, then puts your own trinkets back.
+
+### Debug
+- `/rf worlddebug`: the live trace says why the crystal went off, when it's held, and which colour it shows.
+
 ## 0.7.0-beta - World glow
 
 ### Added

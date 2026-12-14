@@ -716,10 +716,10 @@ local function Build()
   world:Hide()
 
   h = Heading(world, "Objects near you", 18, -14, 662)
-  local worldOn = Track(Check(world, "Glow on herbs, ore, chests and quest objects near me", "world",
-    "A line of light on the object, faint from up to 15 yards away, bright and breathing once you're close enough to use it."))
+  local worldOn = Track(Check(world, "Crystal on herbs, ore, chests and quest objects near me", "world",
+    "A floating crystal over the object: faint from a distance, bright once you're close enough to use it."))
   worldOn:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
-  local worldSound = Track(Check(world, "Play a sound when an object lights up", "worldSound", "A short ping each time the light lands on an object near you."))
+  local worldSound = Track(Check(world, "Play a sound when an object lights up", "worldSound", "A short ping each time the crystal lands on an object near you."))
   worldSound:SetPoint("TOPLEFT", worldOn, "BOTTOMLEFT", 0, -8)
   local pingAgain = Track(PingStepper(world))
   pingAgain:SetPoint("TOPLEFT", worldSound, "BOTTOMLEFT", 4, -8)
@@ -731,7 +731,7 @@ local function Build()
   worldNote:SetPoint("TOPLEFT", pingAgain, "BOTTOMLEFT", -2, -10)
   worldNote:SetWidth(650)
   worldNote:SetSpacing(3)
-  worldNote:SetText("A line of light with a golden core rises from the object, glowing in its colour: gold for an unfinished quest objective, green for a herb, orange for ore, blue for a chest. Once you're in reach, a herb or ore vein your skill is too low for turns soft red to orange. Mailboxes and other objects don't glow. Hidden in combat.\n\nIt lights the object your Interact key would use. While this is on, the game looks for it all around you up to 15 yards and gives it a nameplate; your own settings are put back when you turn this off or log out.")
+  worldNote:SetText("A floating crystal hangs over a herb, an ore vein, a chest or an object for an unfinished quest objective. Blue: you can use it. Red: your skill is too low (shown once you're in reach). Black: a herb or ore vein whose profession you haven't learned. Turn away and it stays where it was for 3 seconds while you stand still; moving ends it. Mailboxes and other objects get none. Hidden in combat.\n\nIt marks the object your Interact key would use, in front of you as far as the game allows (about 15 yards). While this is on, the game gives that object a nameplate; your own settings are put back when you turn this off or log out.")
 
   local tabs = {}
   local function Select(which)

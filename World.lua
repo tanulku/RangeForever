@@ -1,9 +1,9 @@
--- RangeForever - World (World tab): a golden beam on a useful object near you (a herb, an ore vein, an
--- object for an unfinished quest objective, a chest), over a pool of light in its colour. Faint from
--- up to 15 yd away; it flashes and breathes once you're close enough to use it. Soft red to orange for
--- a herb or ore your skill is too low for.
--- The object is the one the game picks for your Interact key ("softinteract"); the glow hangs on its
--- nameplate. Only events wake this up (an object picked or dropped, its nameplate, the quest log),
+-- RangeForever - World (World tab): a floating crystal on a useful object near you (a herb, an ore vein,
+-- an object for an unfinished quest objective, a chest). Faint from a distance; bright once you're close
+-- enough to use it. Blue: usable; red: your skill is too low; black: a herb or ore whose profession you
+-- haven't learned.
+-- The object is the one the game picks for your Interact key ("softinteract"); the crystal is pinned to
+-- its nameplate. Only events wake this up (an object picked or dropped, its nameplate, the quest log),
 -- plus a light range check while an object is lit. Animations are the game's own (no per-frame Lua).
 
 local ADDON, ns = ...
@@ -14,14 +14,15 @@ ns.World = W
 local UNIT = "softinteract"
 local issecret = issecretvalue or function() return false end
 
--- What the game needs to pick objects all around you up to 15 yd, before you're in reach, and give
+-- What the game needs to pick objects in front of you up to 30 yd (it stops sooner, at about 15), before
+-- you're in reach, and give
 -- them a nameplate. With the Interact key always on, the game would also mark the NPC it picks with
 -- its interact icon: that icon is turned off. Your own values are saved, and put back on logout or when
 -- this is turned off.
 local WANT = {
   SoftTargetInteract = "3",
   SoftTargetInteractArc = "2",
-  SoftTargetInteractRange = "15",
+  SoftTargetInteractRange = "30",
   SoftTargetInteractOnlyInRange = "0",
   SoftTargetIconGameObject = "1",
   SoftTargetIconInteract = "0",
@@ -34,19 +35,27 @@ local COLORS = {
 }
 -- Chests have no cursor of their own: known by a word in their name.
 local CHEST_WORDS = { "chest", "box", "crate", "strongbox", "coffer", "footlocker", "cache", "trunk", "lockbox" }
-local GOLD = { 1.00, 0.80, 0.28 }       -- the beam
-local CORE = { 1.00, 0.95, 0.75 }       -- its bright middle
--- An object you can't use yet (your skill is too low): soft red at the foot, orange at the top.
+-- An object you can't use yet (your skill is too low): soft red, the mouseover star orange.
 local LOW_RED = { 0.95, 0.36, 0.30 }
 local LOW_ORANGE = { 1.00, 0.62, 0.26 }
-local LOW_CORE = { 1.00, 0.78, 0.55 }
 local GLOW = "Interface\\AddOns\\RangeForever\\Media\\glow"
 local STAR = "Interface\\Cooldown\\star4"
 local SIZE = 110
-local BEAM_H = 230        -- px; how tall the beam rises
-local SPARKS = 3
 local DROP = -45          -- px; from the nameplate down onto the object
+-- The crystal: the game's own floating jewel (World\Goober\G_JewelBlue, the "DANGER! Do Not Open!" trap
+-- on the way to Ravenholdt), red while you can't use the object yet. Drawn in a small scene of its own,
+-- its centre on the scene's origin. The jewel is 2 units tall, but its glow and stars swing out to about
+-- 7 by 7 units: the scene shows JEWEL_SPAN units so they fade out before its edges and never draw a box.
+local JEWEL_BLUE, JEWEL_RED, JEWEL_BLACK = 201054, 201056, 201053   -- model file IDs
+-- The profession a herb or ore vein needs (its skill line); without it, the crystal is black.
+local SKILL_LINE = { herb = 182, ore = 186 }
+local JEWEL_SIZE = 420                          -- px, square: the jewel itself is about 105 px tall
+local JEWEL_SPAN = 8
+local JEWEL_FOV = math.rad(30)
+local JEWEL_DISTANCE = JEWEL_SPAN / 2 / math.tan(JEWEL_FOV / 2)
+local JEWEL_RISE = 75                           -- px; the jewel's middle above the object
 local CHECK_EVERY = 0.15  -- s; the range check while an object is lit
+local HOLD = 3            -- s; how long the crystal stays put after the game drops its object
 local PING = 3175         -- the map ping, where the game's own name for it is missing
 -- The same object pings again only after ns.db.worldPingAgain seconds (World tab); never sooner than
 -- this, which guards against a double ping when the game re-picks the same object.
@@ -167,12 +176,36 @@ end
 ---------------------------------------------------------------------------
 local glow, driver
 local plate, kind, blocked, inRange, seen
+-- While held: the crystal stays where it was until holdUntil (GetTime()); litGUID is the object lit,
+-- heldGUID the one held, heldPlate the nameplate it stays pinned to.
+local holdUntil, litGUID, heldGUID, heldPlate
 local waitingPlate = false
 local since = 0
 -- /rf worlddebug also turns on a trace in chat of what the glow does, as it happens.
 local trace = false
 local polls, lastRaw = 0, nil   -- range checks run, and the game's last answer (for /rf worlddebug)
 local pinged = {}               -- object GUID -> when it last pinged
+-- Objects you were in reach of and could use, by GUID -> when. While you pick a herb the game shows
+-- the "unable" cursor for a moment; one you could use stays usable (your skill doesn't drop).
+local usable = {}
+local USABLE_KEEP = 600         -- s; how long an object is remembered as usable
+
+-- Whether the object you're at is one your skill is too low for, from what the cursor says (unable)
+-- and whether you're in reach.
+local function TooLow(unable, near)
+  if not near then return false end
+  local who = UnitGUID(UNIT)
+  if who == nil or issecret(who) then return unable end
+  local now = GetTime()
+  if not unable then
+    for guid, at in pairs(usable) do
+      if now - at >= USABLE_KEEP then usable[guid] = nil end
+    end
+    usable[who] = now
+    return false
+  end
+  return usable[who] == nil
+end
 local function Trace(fmt, ...)
   if trace then ns.Print(string.format("|cff999999[world %s]|r ", date("%H:%M:%S")) .. string.format(fmt, ...)) end
 end
@@ -185,54 +218,47 @@ local function Layer(parent, file, layer, sub, w, h)
   return t
 end
 
+-- The crystal; nil when the game can't draw it here.
+-- The scene stays fully opaque: below that, the game draws its whole box. Only the jewel itself
+-- fades; its own glow is its only pulse.
+local function BuildCrystal()
+  local crystal = CreateFrame("Frame", nil, glow)
+  crystal:SetSize(JEWEL_SIZE, JEWEL_SIZE)
+  crystal:SetPoint("CENTER", glow, "CENTER", 0, JEWEL_RISE)
+  local ok = pcall(function()
+    local scene = CreateFrame("ModelScene", nil, crystal)
+    scene:SetAllPoints()
+    scene:EnableMouse(false)
+    scene:SetLightVisible(true)
+    scene:SetLightType(0)
+    scene:SetLightDirection(-0.707, -0.309, -0.636)
+    scene:SetLightAmbientColor(0.8, 0.8, 0.8)
+    scene:SetLightDiffuseColor(0.66, 0.66, 0.66)
+    scene:SetCameraFieldOfView(JEWEL_FOV)
+    scene:SetCameraNearClip(0.1)
+    scene:SetCameraFarClip(100)
+    scene:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+    -- Back from the origin along the way the camera looks, so it looks at the jewel.
+    local fx, fy, fz = scene:GetCameraForward()
+    if type(fx) ~= "number" or type(fy) ~= "number" or type(fz) ~= "number" then fx, fy, fz = -1, 0, 0 end
+    scene:SetCameraPosition(-fx * JEWEL_DISTANCE, -fy * JEWEL_DISTANCE, -fz * JEWEL_DISTANCE)
+    local actor = scene:CreateActor()
+    actor:SetUseCenterForOrigin(true, true, true)
+    actor:SetPosition(0, 0, 0)
+    crystal.actor = actor
+  end)
+  if not ok or not crystal.actor then
+    crystal:Hide()
+    return nil
+  end
+  return crystal
+end
+
 local function Build()
   glow = CreateFrame("Frame", "RangeForeverWorldGlow", UIParent)
   glow:SetSize(SIZE, SIZE)
   if glow.SetIgnoreParentAlpha then glow:SetIgnoreParentAlpha(true) end
-  -- A line of light rising from the object: a soft shaft in its colour, a bright golden core, and sparks
-  -- drifting up.
-  glow.beam = CreateFrame("Frame", nil, glow)
-  glow.beam:SetSize(40, BEAM_H)
-  glow.beam:SetPoint("BOTTOM", glow, "CENTER", 0, -8)
-  glow.shaft = Layer(glow.beam, GLOW, "ARTWORK", 1, 40, BEAM_H)
-  glow.shaft:SetPoint("BOTTOM")
-  glow.core = Layer(glow.beam, GLOW, "ARTWORK", 2, 13, BEAM_H * 0.92)
-  glow.core:SetPoint("BOTTOM", 0, 4)
-  glow.sparks = {}
-  for i = 1, SPARKS do
-    local spark = Layer(glow.beam, STAR, "OVERLAY", 0, 14, 14)
-    spark:SetPoint("BOTTOM", (i - 2) * 6, 10)
-    spark:SetAlpha(0)
-    local delay = (i - 1) * 0.8
-    local rise = spark:CreateAnimationGroup()
-    rise:SetLooping("REPEAT")
-    local up = rise:CreateAnimation("Translation")
-    up:SetOffset((2 - i) * 5, BEAM_H * 0.75)
-    up:SetDuration(2.4)
-    up:SetStartDelay(delay)
-    local show = rise:CreateAnimation("Alpha")
-    show:SetFromAlpha(0)
-    show:SetToAlpha(1)
-    show:SetDuration(0.4)
-    show:SetStartDelay(delay)
-    local hide = rise:CreateAnimation("Alpha")
-    hide:SetFromAlpha(1)
-    hide:SetToAlpha(0)
-    hide:SetDuration(1.2)
-    hide:SetStartDelay(delay + 1.2)
-    spark.rise = rise
-    glow.sparks[i] = spark
-  end
-
-  -- In reach: the beam breathes.
-  glow.breath = glow.beam:CreateAnimationGroup()
-  glow.breath:SetLooping("BOUNCE")
-  local fade = glow.breath:CreateAnimation("Alpha")
-  fade:SetFromAlpha(1)
-  fade:SetToAlpha(0.6)
-  fade:SetDuration(0.8)
-  fade:SetSmoothing("IN_OUT")
-
+  glow.crystal = BuildCrystal()
   glow:Hide()
 
   driver = CreateFrame("Frame", nil, UIParent)
@@ -241,59 +267,95 @@ local function Build()
     since = since + elapsed
     if since >= CHECK_EVERY then
       since = 0
-      W:CheckRange()
+      if holdUntil then
+        W:CheckHold()
+      else
+        W:CheckRange()
+      end
     end
   end)
 end
 
-local function Sparks(on)
-  for _, spark in ipairs(glow.sparks) do
-    if on then
-      if not spark.rise:IsPlaying() then spark.rise:Play() end
-    else
-      spark.rise:Stop()
-    end
+-- why: for the /rf worlddebug trace, what made the light go off (a format, with its values).
+local function Release(why, ...)
+  if plate or holdUntil then Trace("light off: " .. (why or "?"), ...) end
+  plate, kind, blocked, inRange, seen = nil, nil, nil, nil, nil
+  holdUntil, litGUID, heldGUID, heldPlate = nil, nil, nil, nil
+  if glow then
+    glow:Hide()
+    glow:ClearAllPoints()
+    driver:Hide()
   end
 end
 
-local function Release()
-  if plate then Trace("light off") end
-  plate, kind, blocked, inRange, seen = nil, nil, nil, nil, nil
-  if glow then
-    glow.breath:Stop()
-    Sparks(false)
-    glow:Hide()
-    glow:ClearAllPoints()
-    glow:SetParent(UIParent)
-    driver:Hide()
-  end
+-- Walking, jumping, falling, swimming or flying.
+local function Moving()
+  local m = IsPlayerMoving and IsPlayerMoving()
+  if m ~= nil and not issecret(m) and m then return true end
+  local f = IsFalling and IsFalling()
+  return f ~= nil and not issecret(f) and f and true or false
+end
+
+-- The game dropped the object (you turned away, its nameplate went): the crystal stays where it was,
+-- faint, for HOLD s, as long as you stand still. The same object back in that time takes it again
+-- without a ping.
+-- The game won't tell addons where a nameplate is, so the crystal stays pinned to the hidden nameplate,
+-- which keeps its last spot on screen; once you move, that spot is no longer over the object.
+local function Hold(why, ...)
+  if holdUntil then return end
+  if not (plate and glow and glow:IsShown()) then return Release(why, ...) end
+  if Moving() then return Release(why .. ", while you move", ...) end
+  Trace("held: " .. why, ...)
+  heldPlate, plate, inRange, seen = plate, nil, nil, nil
+  heldGUID, holdUntil = litGUID, GetTime() + HOLD
+  pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, 0.35)
+end
+
+function W:CheckHold()
+  if not holdUntil then return end
+  if Moving() then return Release("you moved") end
+  if GetTime() >= holdUntil then Release("not picked again within %d s", HOLD) end
 end
 
 local function Tint(t, c, a)
   t:SetVertexColor(c[1], c[2], c[3], a or 1)
 end
 
--- The shaft's colour from its foot to its top (a gradient, so it can run from red to orange).
-local function Shade(t, lo, hi, a)
-  if CreateColor and t.SetGradient then
-    t:SetVertexColor(1, 1, 1, 1)
-    t:SetGradient("VERTICAL", CreateColor(lo[1], lo[2], lo[3], a), CreateColor(hi[1], hi[2], hi[3], a))
-  else
-    Tint(t, hi, a)
+-- false when you haven't learned the profession this kind of object needs; true when it needs none,
+-- or the game doesn't say.
+local function Trained(k)
+  local line = SKILL_LINE[k]
+  if not line or not (GetProfessions and GetProfessionInfo) then return true end
+  local list = { GetProfessions() }
+  for i = 1, table.maxn(list) do
+    if list[i] then
+      local skillLine = select(7, GetProfessionInfo(list[i]))
+      if issecret(skillLine) or skillLine == line then return true end
+    end
+  end
+  return false
+end
+
+-- Blue: you can use it. Red: your skill is too low (the game says so once you're in reach).
+-- Black: a herb or ore vein whose profession you haven't learned.
+local function Paint()
+  local crystal = glow.crystal
+  local file, name = JEWEL_BLUE, "blue"
+  if not Trained(kind) then
+    file, name = JEWEL_BLACK, "black (not trained)"
+  elseif blocked then
+    file, name = JEWEL_RED, "red (skill too low)"
+  end
+  if crystal.file ~= file then
+    crystal.file = file
+    Trace("crystal: %s", name)
+    pcall(crystal.actor.SetModelByFileID, crystal.actor, file)
   end
 end
 
--- Colours: the soft shaft in the object's colour around a golden core. While you can't use it, soft
--- red to orange.
-local function Paint()
-  if blocked then
-    Shade(glow.shaft, LOW_RED, LOW_ORANGE, 0.85)
-  else
-    local own = COLORS[kind]
-    Shade(glow.shaft, own, own, 0.85)
-  end
-  Tint(glow.core, blocked and LOW_CORE or CORE)
-  for _, spark in ipairs(glow.sparks) do Tint(spark, GOLD) end
+-- After you learn or drop a profession, the crystal on screen follows.
+function W:Repaint()
+  if glow and glow.crystal and glow:IsShown() then Paint() end
 end
 
 -- The map ping: by the game's name for it, its number, or its file.
@@ -304,18 +366,12 @@ function W:Ping()
   if PlaySoundFile then pcall(PlaySoundFile, "Sound\\Interface\\MapPing.ogg", "Master") end
 end
 
--- Far: a faint line. In reach: bright and breathing; the size never changes. One you can't use yet
--- stays soft red to orange, and still.
+-- Far: faint. In reach: bright; the size never changes. One you can't use yet stays red.
 local function Look(near)
   local lit = near and not blocked
+  local alpha = lit and 1 or 0.35
   Trace("%s%s", near and "in reach" or "out of reach", blocked and ", can't use it yet" or "")
-  glow.beam:SetAlpha(lit and 1 or 0.35)
-  Sparks(not blocked)
-  if lit then
-    glow.breath:Play()
-  else
-    glow.breath:Stop()
-  end
+  pcall(glow.crystal.actor.SetAlpha, glow.crystal.actor, alpha)
 end
 
 -- A change shows once two checks in a row agree, so standing on the edge of reach doesn't flicker.
@@ -338,7 +394,7 @@ function W:CheckRange()
   inRange = now
   -- In reach the cursor tells whether you can use it; out of reach it can't tell.
   local cursor = now and CursorName()
-  local nowBlocked = type(cursor) == "string" and cursor:lower():find("unable", 1, true) ~= nil
+  local nowBlocked = TooLow(type(cursor) == "string" and cursor:lower():find("unable", 1, true) ~= nil, now)
   if nowBlocked ~= blocked then
     blocked = nowBlocked
     Paint()
@@ -348,31 +404,40 @@ end
 
 local function Attach(newPlate, newKind, newBlocked)
   if not glow then Build() end
+  -- The game can't draw the crystal here: nothing to show.
+  if not glow.crystal then return Release("the game can't draw the crystal") end
   -- Already lit just like this (another event, same object): nothing changes.
   if newPlate == plate and newKind == kind and newBlocked == blocked and inRange ~= nil then return end
   if newPlate ~= plate then
-    glow:SetParent(newPlate)
+    -- Pinned to the nameplate, not inside it: a nameplate hides when the game drops its object, and
+    -- would take the crystal with it.
+    if newPlate.GetFrameStrata then glow:SetFrameStrata(newPlate:GetFrameStrata()) end
     glow:SetFrameLevel(math.max(newPlate:GetFrameLevel() - 1, 0))
     glow:ClearAllPoints()
     glow:SetPoint("CENTER", newPlate, "CENTER", 0, DROP)
     plate, inRange, seen = newPlate, nil, nil
   end
+  local back = holdUntil ~= nil
+  holdUntil, heldPlate = nil, nil
   local changed = newKind ~= kind or newBlocked ~= blocked
   if changed or inRange == nil then
-    -- The light lands on an object: it pings, unless that object pinged less than worldPingAgain s ago.
+    -- The light lands on an object: it pings, unless that object pinged less than worldPingAgain s ago
+    -- or it's the held one, back.
     local ping = ns.db.worldSound
     local who = UnitGUID(UNIT)
     if issecret(who) then who = nil end
+    back = back and who ~= nil and who == heldGUID
+    litGUID, heldGUID = who, nil
     local now = GetTime()
     local again = math.max(PING_MIN, ns.db.worldPingAgain or PING_MIN)
     for guid, at in pairs(pinged) do
       if now - at >= again then pinged[guid] = nil end
     end
     if ping and who then
-      if pinged[who] then ping = false else pinged[who] = now end
+      if pinged[who] or back then ping = false else pinged[who] = now end
     end
     Trace("light on %s (%s%s)%s", tostring(UnitName(UNIT)), newKind, newBlocked and ", skill too low" or "",
-      ping and ": sound" or ns.db.worldSound and ": (pinged a moment ago)" or ": (sound is off)")
+      back and ": back" or ping and ": sound" or ns.db.worldSound and ": (pinged a moment ago)" or ": (sound is off)")
     if ping then W:Ping() end
   end
   kind, blocked = newKind, newBlocked
@@ -392,18 +457,27 @@ end
 -- The object the game picked for your Interact key changed (or its nameplate, the quest log, combat).
 function W:Evaluate()
   waitingPlate = false
-  if not (ns.db and ns.db.world) or InCombatLockdown() then return Release() end
-  if not (UnitIsGameObject and UnitIsGameObject(UNIT) == true) then return Release() end
+  if not (ns.db and ns.db.world) or InCombatLockdown() then return Release("turned off, or in combat") end
+  if not (UnitIsGameObject and UnitIsGameObject(UNIT) == true) then
+    if not (plate or holdUntil) then return Release() end
+    local other = UnitName(UNIT)
+    if other == nil then return Hold("the game picked nothing") end
+    return Release("the game picked %s (not an object)", issecret(other) and "a unit" or tostring(other))
+  end
   local name = UnitName(UNIT)
-  if type(name) ~= "string" or issecret(name) then return Release() end
+  if type(name) ~= "string" or issecret(name) then return Release("the object has no name") end
   local newKind, newBlocked = W.Kind(name, CursorName(), QuestObjective(name))
   -- The cursor says "unable" for an object that is only too far away as well: it means you can't
   -- use it (skill too low) only once you're in reach.
-  newBlocked = newBlocked and UnitIsInInteractRange and UnitIsInInteractRange(UNIT) == true or false
+  newBlocked = TooLow(newBlocked, UnitIsInInteractRange and UnitIsInInteractRange(UNIT) == true)
   local newPlate = newKind and C_NamePlate and C_NamePlate.GetNamePlateForUnit(UNIT)
   -- A useful object without its nameplate yet: NAME_PLATE_UNIT_ADDED comes back here when it arrives.
   waitingPlate = newKind ~= nil and not newPlate
-  if not newPlate or (newPlate.IsForbidden and newPlate:IsForbidden()) then return Release() end
+  if not newKind then return Release("the game picked %s (nothing to light)", name) end
+  -- Held, and an object comes back without its nameplate yet: hold on until it arrives.
+  if not newPlate and holdUntil then return end
+  if not newPlate then return Release("%s has no nameplate yet", name) end
+  if newPlate.IsForbidden and newPlate:IsForbidden() then return Release("%s's nameplate is off limits", name) end
   Attach(newPlate, newKind, newBlocked)
 end
 
@@ -446,8 +520,8 @@ local function WorldCursorLines()
   return data.lines
 end
 
--- Is the mouse over the object the beam is on? Several objects can share a name (every Scarlet Dart
--- Tuber), so the name alone can't tell: the cursor must also be on the beam's spot on screen.
+-- Is the mouse over the object the crystal is on? Several objects can share a name (every Scarlet Dart
+-- Tuber), so the name alone can't tell: the cursor must also be on the crystal's spot on screen.
 local OVER_LIT = 80   -- px (UI scale); how close to the lit object the cursor counts as on it
 local HOVER_ALPHA = 0.5   -- the mouseover mark stays see-through
 local function OverLit(name)
@@ -510,7 +584,7 @@ function W:Hover()
   local lines = WorldCursorLines()
   if lines and hoverName and lines[1].leftText == hoverName and hover:IsShown() then return end
   local hoverKind, hoverBlocked, name = W.HoverKind(lines)
-  -- Nothing useful, or the mouse is on the object the beam is already on.
+  -- Nothing useful, or the mouse is on the object the crystal is already on.
   if not hoverKind or OverLit(name) then return HideHover() end
   if not hover then BuildHover() end
   local c = hoverBlocked and LOW_RED or COLORS[hoverKind]
@@ -527,7 +601,7 @@ end
 local events = CreateFrame("Frame")
 for _, ev in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
   "QUEST_LOG_UPDATE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT",
-  "WORLD_CURSOR_TOOLTIP_UPDATE" }) do
+  "WORLD_CURSOR_TOOLTIP_UPDATE", "SKILL_LINES_CHANGED", "PLAYER_STARTED_MOVING" }) do
   pcall(events.RegisterEvent, events, ev)
 end
 -- The quest log changes in bursts (looting, every objective tick): one look after the burst.
@@ -549,10 +623,17 @@ events:SetScript("OnEvent", function(_, event, unit)
       C_Timer.After(0.5, QuestLook)
     end
   elseif event == "NAME_PLATE_UNIT_ADDED" then
-    -- Every unit's nameplate comes here: only the one the glow waits for matters.
-    if waitingPlate then W:Evaluate() end
+    -- Every unit's nameplate comes here: only the one the glow waits for matters, and the held one:
+    -- given to something else, it would carry the crystal away.
+    local reused = holdUntil and heldPlate and C_NamePlate.GetNamePlateForUnit(unit) == heldPlate
+    if waitingPlate or reused then W:Evaluate() end
+    if reused and holdUntil then Release("its nameplate went to something else") end
   elseif event == "NAME_PLATE_UNIT_REMOVED" then
-    if plate and C_NamePlate.GetNamePlateForUnit(unit) == plate then Release() end
+    if plate and C_NamePlate.GetNamePlateForUnit(unit) == plate then Hold("its nameplate went away") end
+  elseif event == "PLAYER_STARTED_MOVING" then
+    if holdUntil then Release("you moved") end
+  elseif event == "SKILL_LINES_CHANGED" then
+    W:Repaint()
   elseif event == "PLAYER_REGEN_ENABLED" and pending then
     W:Apply()
   else
@@ -572,6 +653,7 @@ end
 function W:Debug()
   trace = not trace
   ns.Print("world: " .. (ns.db.world and "on" or "off") .. (pending and " (waiting for combat to end)" or "")
+    .. ((glow and not glow.crystal) and "; the game can't draw the crystal here" or "")
     .. "; sound " .. (ns.db.worldSound and "on" or "off") .. "; live trace " .. (trace and "on (type /rf worlddebug again to stop)" or "off"))
   local values = {}
   for name in pairs(WANT) do values[#values + 1] = name .. "=" .. Show(GetCVar(name)) end
@@ -596,7 +678,7 @@ function W:Debug()
   print("  kind: " .. Show(k) .. (b and " (can't use yet)" or "") .. ", nameplate: "
     .. Show(C_NamePlate and C_NamePlate.GetNamePlateForUnit(UNIT) ~= nil)
     .. ", in reach: " .. Show(UnitIsInInteractRange and UnitIsInInteractRange(UNIT))
-    .. ", lit: " .. Show(glow and glow:IsShown()))
+    .. ", lit: " .. Show(glow and glow:IsShown()) .. (holdUntil and " (held)" or ""))
   print("  range checks run: " .. polls .. ", checking now: " .. Show(driver and driver:IsVisible())
     .. ", shown as: " .. (inRange == nil and "-" or inRange and "in reach" or "out of reach"))
 end

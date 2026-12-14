@@ -1,6 +1,8 @@
 -- RangeForever - Mount swap (Extra tab): puts on the trinkets you picked when you mount, and the
 -- trinkets you wore back on when you dismount. The game blocks gear swaps in combat and while dead,
--- so a swap that has to wait happens the moment it can.
+-- so a swap that has to wait happens the moment it can. It also refuses them while you cast or loot
+-- (clicking a herb from your mount dismounts you straight into gathering): those swaps wait for the
+-- cast and the loot to end.
 
 local ADDON, ns = ...
 
@@ -10,6 +12,9 @@ ns.MountSwap = M
 -- Upper and lower trinket slots on the character window.
 M.SLOTS = { 13, 14 }
 local MAX_TRIES = 3
+local WAIT_EVERY = 0.5   -- s; how often a swap waiting for a cast or loot to end looks again
+
+local issecret = issecretvalue or function() return false end
 
 local function CharDB()
   RangeForeverCharDB = RangeForeverCharDB or {}
@@ -62,7 +67,17 @@ function M:Wanted()
   return true
 end
 
-local lastWant, tries, retrying = nil, 0, false
+local lastWant, tries, retrying, waiting = nil, 0, false, false
+
+-- Casting, channelling or looting: the game refuses gear swaps.
+local function Occupied()
+  local cast = UnitCastingInfo and UnitCastingInfo("player")
+  if issecret(cast) or cast then return true end
+  local channel = UnitChannelInfo and UnitChannelInfo("player")
+  if issecret(channel) or channel then return true end
+  local loot = GetNumLootItems and GetNumLootItems()
+  return type(loot) == "number" and loot > 0
+end
 
 function M:Update()
   if not ns.db then return end
@@ -72,6 +87,7 @@ function M:Update()
   if want ~= lastWant then lastWant, tries = want, 0 end
   local c = CharDB()
   local busy = GetCursorInfo() ~= nil
+  local occupied, wait = Occupied(), false
   for _, slot in ipairs(M.SLOTS) do
     local put, saved = c.mountTrinkets[slot], c.mountSaved[slot]
     local worn = GetInventoryItemID("player", slot)
@@ -79,18 +95,37 @@ function M:Update()
       busy = true
     elseif want and put then
       if worn ~= put and Count(put) > 0 then
-        if saved then saved.put = put else c.mountSaved[slot] = { worn = worn, put = put } end
-        Equip(put, slot)
-        busy = true
+        if occupied then
+          wait = true
+        else
+          if saved then saved.put = put else c.mountSaved[slot] = { worn = worn, put = put } end
+          Equip(put, slot)
+          busy = true
+        end
       end
     elseif saved then
       if worn == saved.put and saved.worn and Count(saved.worn) > 0 then
-        Equip(saved.worn, slot)
-        busy = true
+        if occupied then
+          wait = true
+        else
+          Equip(saved.worn, slot)
+          busy = true
+        end
       else
         -- Put back, swapped by hand, or the item is gone: nothing left to restore.
         c.mountSaved[slot] = nil
       end
+    end
+  end
+  -- A swap waiting for a cast or loot to end: look again shortly, with its tries untouched.
+  if wait then
+    tries = 0
+    if not waiting then
+      waiting = true
+      C_Timer.After(WAIT_EVERY, function()
+        waiting = false
+        M:Update()
+      end)
     end
   end
   -- Swaps land a moment later: check again to confirm them, or retry one that didn't happen.
