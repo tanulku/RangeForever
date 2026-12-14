@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3-beta - Quest object names
+
+### Fixed
+- More quest objects are known by name: a plural in the objective ("Raptor Eggs" for "Raptor Egg", "Berries", "Leaves"), and what holds the item left out ("Bundle of Wood" for "Wood").
+
 ## 0.8.2-beta - Quest objects and fade out
 
 ### Fixed

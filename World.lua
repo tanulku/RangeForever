@@ -165,6 +165,12 @@ local function ReadObjectives()
 end
 
 local SKIP_WORDS = { ["the"] = true, ["of"] = true, ["and"] = true }
+-- What holds the thing an objective asks for: "Bundle of Wood" gives "Wood: 0/10".
+local HOLDER_WORDS = {
+  bundle = true, pile = true, sack = true, bag = true, crate = true, box = true, barrel = true, basket = true,
+  stack = true, heap = true, cluster = true, patch = true, bush = true, mound = true, jar = true, cask = true,
+  keg = true, bale = true, clump = true, pouch = true, satchel = true, cart = true, wagon = true,
+}
 
 local function Words(text)
   local words = {}
@@ -174,18 +180,28 @@ local function Words(text)
   return words
 end
 
--- "crystal" stands for "crystallized", "crystals": the shorter word starts the longer one.
+-- "crystal" stands for "crystallized", "crystals": the shorter word starts the longer one. Plurals
+-- count as well: "egg" for "eggs", "berry" for "berries", "leaf" for "leaves".
 local function SameWord(a, b)
   if a == b then return true end
   if #a > #b then a, b = b, a end
+  if b == a .. "s" or b == a .. "es" then return true end
+  if b == a:sub(1, -2) .. "ies" and a:sub(-1) == "y" then return true end
+  if b == a:sub(1, -2) .. "ves" and a:sub(-1) == "f" or b == a:sub(1, -3) .. "ves" and a:sub(-2) == "fe" then
+    return true
+  end
   return #a >= 5 and b:sub(1, #a) == a
 end
 
 -- Does this objective text name the object? Either its whole name ("5/6 Scarlet Dart Tuber"), or every
--- word of it in some form: the object "Crystallized Fel-Slime" gives "Fel-Slime Crystal: 0/8".
+-- word of it in some form: the object "Crystallized Fel-Slime" gives "Fel-Slime Crystal: 0/8". Words for
+-- what holds it ("Bundle of") don't need to be there, as long as another word is.
 function W.Names(name, text)
   if text:find(name, 1, true) then return true end
-  local mine = Words(name)
+  local mine = {}
+  for _, word in ipairs(Words(name)) do
+    if not HOLDER_WORDS[word] then mine[#mine + 1] = word end
+  end
   if #mine == 0 then return false end
   local theirs = Words(text)
   for _, word in ipairs(mine) do
