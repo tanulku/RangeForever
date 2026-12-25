@@ -35,11 +35,9 @@ ns.DEFAULTS = {
   icon = "longest",     -- "longest" (your longest shot) or "off"
   friendly = true,      -- show on friendly targets
   combatOnly = false,   -- only show the counter in combat
-  killAlert = false,      -- banner and sound when you land a killing blow on an enemy player
-  killSound = true,       -- Northshire Abbey bell with the killing blow alert
 }
 
-local OBSOLETE_DB_KEYS = { "fastLoot", "mountSwap", "mountSwapTarget", "itemLock", "world", "worldSound", "worldPingAgain" }
+local OBSOLETE_DB_KEYS = { "fastLoot", "mountSwap", "mountSwapTarget", "itemLock", "world", "worldSound", "worldPingAgain", "killAlert", "killSound" }
 local OBSOLETE_CHAR_KEYS = { "mountTrinkets", "mountSaved", "lockedItems" }
 
 local function CleanupRemovedFeatures()
@@ -185,7 +183,6 @@ function ns:ApplySettings()
   anchor:SetSize(160 * s, 28 * s)
   ns.Display:ApplySettings()
   ns.CastBar:ApplySettings()
-  ns.KillingBlow:ApplySettings()
   ns.Minimap:Init()
 end
 
@@ -208,34 +205,6 @@ local function RegisterSettings()
   open:SetScript("OnClick", function()
     if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
     ns.Options:Show()
-  end)
-  local kill = CreateFrame("CheckButton", nil, canvas, "UICheckButtonTemplate")
-  kill:SetSize(26, 26)
-  kill:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -2, -16)
-  local killLabel = kill:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  killLabel:SetPoint("LEFT", kill, "RIGHT", 2, 0)
-  killLabel:SetText("Killing blow alert (banner when you kill an enemy player)")
-  kill:SetScript("OnClick", function(self)
-    ns.db.killAlert = self:GetChecked() and true or false
-    ns:ApplySettings()
-  end)
-  local test = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
-  test:SetSize(80, 22)
-  test:SetText("Test")
-  test:SetScript("OnClick", function() ns.KillingBlow:Show(UnitName("player")) end)
-  local sound = CreateFrame("CheckButton", nil, canvas, "UICheckButtonTemplate")
-  sound:SetSize(26, 26)
-  sound:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 0, -2)
-  local soundLabel = sound:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  soundLabel:SetPoint("LEFT", sound, "RIGHT", 2, 0)
-  soundLabel:SetText("Play a bell with the alert")
-  sound:SetScript("OnClick", function(self)
-    ns.db.killSound = self:GetChecked() and true or false
-  end)
-  test:SetPoint("TOPLEFT", sound, "BOTTOMLEFT", 2, -6)
-  canvas:SetScript("OnShow", function()
-    kill:SetChecked(ns.db.killAlert and true or false)
-    sound:SetChecked(ns.db.killSound and true or false)
   end)
   local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, canvas, "Range Forever")
   if ok and cat then pcall(Settings.RegisterAddOnCategory, cat) end
@@ -270,7 +239,6 @@ frame:SetScript("OnEvent", function(_, event, arg, arg2)
         if ns.db[k] == nil then ns.db[k] = v end
       end
       if ns.db.icon ~= "off" then ns.db.icon = "longest" end
-      if type(ns.db.killSound) ~= "boolean" then ns.db.killSound = true end
       RangeForeverCharDB = RangeForeverCharDB or {}
       ApplyPosition()
     end
@@ -279,7 +247,7 @@ frame:SetScript("OnEvent", function(_, event, arg, arg2)
     RestoreNameSettings()
     CleanupRemovedFeatures()
     if ns.arsenalActive then
-      Print("Arsenal Forever is already enabled and includes Range Forever. Pausing Range Forever's counter, cast bar, and alerts to avoid duplicates — you can safely disable standalone Range Forever.")
+      Print("Arsenal Forever is already enabled and includes Range Forever. Pausing Range Forever's counter and cast bar to avoid duplicates — you can safely disable standalone Range Forever.")
       if ns.Range and ns.Range.SetActive then ns.Range:SetActive(false) end
       pcall(RegisterSettings)
       ns:ApplySettings()
@@ -340,14 +308,11 @@ SlashCmdList.RANGEFOREVER = function(msg)
     ns:SetUnlocked(false)
   elseif msg == "reset" then
     ns:ResetPosition()
-  elseif msg == "kbdebug" then
-    ns.KillingBlow:ToggleDebug()
   elseif msg == "" or msg == "settings" or msg == "options" then
     ns.Options:Toggle()
   else
     Print("distance to your target above your character.")
     print("  /rf - settings   /rf unlock - drag the indicator   /rf lock - lock it   /rf reset - back to default")
     print("  /rf list - every range check for your target")
-    print("  /rf kbdebug - print what the game reports around killing blows")
   end
 end

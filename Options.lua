@@ -224,8 +224,6 @@ end
 
 -- The steppers below share one width, so their buttons line up.
 local STEPPER_W, STEPPER_VALUE_W = 310, 90
--- Width of a stepper's [-] value [+] part, from its first button to its last.
-local STEPPER_CTRL_W = 24 + 6 + STEPPER_VALUE_W + 6 + 24
 
 -- "Size   [-]  100%  [+]"
 local function SizeStepper(parent)
@@ -464,7 +462,7 @@ end
 ---------------------------------------------------------------------------
 local function Build()
   frame = CreateFrame("Frame", "RangeForeverOptions", UIParent, "BackdropTemplate")
-  frame:SetSize(720, 512)
+  frame:SetSize(720, 476)
   frame:SetPoint("CENTER", 0, 40)
   frame:SetFrameStrata("DIALOG")
   frame:SetToplevel(true)
@@ -513,7 +511,7 @@ local function Build()
     "Show the counter only while you are in combat. The cast bar still shows."))
   combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -6)
 
-  h = Heading(page, "Display", 20, -120, 318)
+  h = Heading(page, "Display", 20, -118, 318)
   local colors = Track(Check(page, "Colours", "colors",
     "Blue in melee range, red in the dead zone, green for your shots, gold for your longest shot only, grey beyond. Off: a white number."))
   colors:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
@@ -526,21 +524,7 @@ local function Build()
   local size = Track(SizeStepper(page))
   size:SetPoint("TOPLEFT", yd, "BOTTOMLEFT", 4, -10)
 
-  h = Heading(page, "Position", 20, -274, 318)
-  local place = Track(PlaceStepper(page))
-  place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -12)
-  local height = Track(HeightStepper(page))
-  height:SetPoint("TOPLEFT", place, "BOTTOMLEFT", 0, -8)
-  place.onChange = function() height:Refresh() end
-  local unlock = Button(page, "", STEPPER_W - STEPPER_CTRL_W - 8, function(self)
-    ns:ToggleUnlocked()
-    self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
-  end)
-  unlock:SetPoint("TOPLEFT", height, "BOTTOMLEFT", 0, -12)
-  local reset = Button(page, "Reset position", STEPPER_CTRL_W, function() ns:ResetPosition() end)
-  reset:SetPoint("TOPRIGHT", height, "BOTTOMRIGHT", 0, -12)
-
-  -- Right column: the ready icon (10 slots) and PvP (Killing blow alert)
+  -- Right column: the ready icon (10 slots)
   h = Heading(page, "Ready icon", 366, -14, 318)
   local showIcon = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
   showIcon:SetSize(24, 24)
@@ -572,20 +556,24 @@ local function Build()
   end)
   clearSlots:SetPoint("LEFT", resetSlots, "RIGHT", 8, 0)
 
-  h = Heading(page, "PvP", 366, -274, 318)
-  local kill = Track(Check(page, "Killing blow alert", "killAlert",
-    "A banner under your character when you land the killing blow on an enemy player."))
-  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -12)
-  local killSound = Track(Check(page, "Play a sound", "killSound",
-    "Ring the Northshire Abbey bell with the alert."))
-  killSound:SetPoint("LEFT", kill, "LEFT", 160, 0)
-  local killNote = Text(page, 11, C.INK_MUTED)
-  killNote:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 2, -6)
-  killNote:SetWidth(314)
-  killNote:SetSpacing(2)
-  killNote:SetText("Shows a \"Killing Blow!\" banner and rings the Northshire Abbey bell on enemy player killing blows.")
-  local testKill = Button(page, "Test", 80, function() ns.KillingBlow:Show(UnitName("player")) end)
-  testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -44)
+  h = Heading(page, "Position", 20, -272, 664)
+  local place = Track(PlaceStepper(page))
+  place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -12)
+  local height = Track(HeightStepper(page))
+  height:SetPoint("TOPLEFT", place, "BOTTOMLEFT", 0, -8)
+  place.onChange = function() height:Refresh() end
+  local unlock = Button(page, "", slotBtnW, function(self)
+    ns:ToggleUnlocked()
+    self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
+  end)
+  unlock:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 348, -12)
+  local reset = Button(page, "Reset position", slotBtnW, function() ns:ResetPosition() end)
+  reset:SetPoint("LEFT", unlock, "RIGHT", 8, 0)
+  local posNote = Text(page, 11, C.INK_MUTED)
+  posNote:SetPoint("TOPLEFT", unlock, "BOTTOMLEFT", 2, -8)
+  posNote:SetWidth(314)
+  posNote:SetSpacing(2)
+  posNote:SetText("Unlock to drag the counter and cast bar, or hold Shift to drag the cast bar mid-cast. Drops near the middle snap to centre.")
 
   frame:SetScript("OnShow", function()
     sub:SetText(ns.arsenalActive

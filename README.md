@@ -2,7 +2,7 @@
 
 **The distance to your target, as a live number above your character or your target's nameplate. Made for WoW Forever.**
 
-> **Release `1.0.0`:** Focused standalone range toolset plus the Killing Blow Alert, with curated ready-icon defaults for all 9 classes. If **Arsenal Forever** is also enabled, Range Forever prints a one-time reminder and pauses its counter, cast bar, and alerts automatically to avoid duplicates (with completely separate files, SavedVariables, frames, and slash commands). Looking for Fast Loot, Mount Trinket Swap, Item Lock, or the Floating World Crystal? Those live in **Arsenal Forever** (and the crystal/gathering bundle in **Spot Forever**).
+> **Release `1.1.0`:** Focused standalone range toolset with curated ready-icon defaults for all 9 classes. If **Arsenal Forever** is also enabled, Range Forever prints a one-time reminder and pauses its counter and cast bar automatically to avoid duplicates (with completely separate files, SavedVariables, frames, and slash commands). Looking for **Killing Blow Alert** and **Low-Health Execute Marker**? Those live in **Last Hit Forever** (and **Arsenal Forever**). Looking for Fast Loot, Mount Trinket Swap, Item Lock, or the Floating World Crystal? Those live in **Arsenal Forever** (and the crystal/gathering bundle in **Spot Forever**).
 
 ## Features
 
@@ -17,7 +17,6 @@
   - **White**: the game hides spell ranges
 - **Ready icon**: drag up to 10 spells or spell macros into two rows of slots. Works for all 9 classes with curated defaults (preserving Hunter's longest-reach shot order), dual-purpose spells, point-blank AoE checks, and stance/form override updates. The icon shows the first one you can use on your target right now: in range, off cooldown and usable (hidden on dead targets).
 - **Cast bar**: a small bar under your character while you cast or channel, with the spell name and time left. Hold **Shift** to drag it mid-cast.
-- **Killing blow alert**: a banner and a bell when you kill an enemy player.
 - **Light on memory and CPU**: caches what doesn't change, reuses its tables, and unregisters events for disabled features so they idle at 0% CPU.
 
 ## Reading the number
@@ -34,18 +33,8 @@
 - **Display**: colours, glow, "yd", cast bar, minimap button and size.
 - **Position**: where the counter shows (above you, above the enemy, or both), its height above the enemy's nameplate, and unlock / reset for the counter and cast bar. Dragged near the middle of the screen, they snap to the centre.
 - **Ready icon** (10 slots).
-- **PvP**: Killing blow alert, bell sound, and Test button.
 
 Every change applies at once.
-
-## Killing blow alert
-
-*Off by default.* Also on the **Options > AddOns > Range Forever** page.
-- A **"Killing Blow!"** banner under your character, with the player's name when the game shows it, when you land the killing blow on an enemy player.
-- **Play a sound** (on by default) rings the Northshire Abbey bell with it.
-- **Test** shows the banner once, so you can see and hear it.
-- How it knows: WoW Forever hides who killed whom in battlegrounds, so in PvP instances it reads your battleground scoreboard killing-blow count (with retried requests), and outside battlegrounds checks whether your lifetime **Total Killing Blows** statistic went up together with an honourable kill. Your teammates' kills and your pet's kills don't trigger it.
-- `/rf kbdebug` prints what the game reports around kills, if you think it missed one.
 
 ## Commands
 
@@ -55,7 +44,6 @@ Every change applies at once.
 | `/rf unlock` / `/rf lock` | Move the counter and cast bar / lock them |
 | `/rf reset` | Put them back in their default spots |
 | `/rf list` | Every range check for your current target |
-| `/rf kbdebug` | Print what the game reports around kills, to check the killing blow alert |
 | `/rf help` | List the commands |
 
 ## Credits

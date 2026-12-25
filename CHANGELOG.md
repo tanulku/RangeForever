@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - Remove Killing Blow Alert (2026-12-25)
+
+### Removed
+- **Killing Blow Alert** (banner, Northshire Abbey bell, Blizzard AddOns toggles, `/rf` **PvP** section, and `/rf kbdebug`) — it now lives in standalone **Last Hit Forever** (and **Arsenal Forever**). Legacy `killAlert` and `killSound` SavedVariables keys are cleaned up automatically on login.
+
+### Changed
+- Rebalanced the `/rf` settings window into a more compact layout with a full-width **Position** section below the **When / Display** and **Ready icon** columns.
+
 ## 1.0.0 - Standalone relaunch (2026-12-24)
 
 ### Changed
