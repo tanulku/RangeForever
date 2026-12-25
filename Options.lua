@@ -274,53 +274,6 @@ local function PlaceStepper(parent)
 end
 
 -- "Height   [-]  +0  [+]": moves the counter above your target's nameplate up or down.
--- "Same object pings again after   [-]  2 s  [+]"
-local PING_AGAIN = { 2, 5, 10, 15, 30, 60, 120, 300 }
-local function PingStepper(parent)
-  local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(STEPPER_W + 70, 24)
-  f:EnableMouse(true)
-  local label = Text(f, 12, C.INK)
-  label:SetPoint("LEFT")
-  label:SetText("Same object pings again after")
-  local plus = Button(f, "+", 24)
-  plus:SetPoint("RIGHT")
-  local value = Text(f, 12, C.INK, false, "CENTER")
-  value:SetWidth(STEPPER_VALUE_W)
-  value:SetPoint("RIGHT", plus, "LEFT", -6, 0)
-  local minus = Button(f, "-", 24)
-  minus:SetPoint("RIGHT", value, "LEFT", -6, 0)
-  local function Index()
-    local v = ns.db.worldPingAgain or PING_AGAIN[1]
-    for i, s in ipairs(PING_AGAIN) do
-      if s >= v then return i end
-    end
-    return #PING_AGAIN
-  end
-  function f:Refresh()
-    local s = PING_AGAIN[Index()]
-    value:SetText(s < 60 and (s .. " s") or ((s / 60) .. " min"))
-    local on = ns.db.worldSound
-    minus:SetEnabled(on)
-    plus:SetEnabled(on)
-    f:SetAlpha(on and 1 or 0.45)
-  end
-  local function Step(d)
-    local i = math.max(1, math.min(#PING_AGAIN, Index() + d))
-    Set("worldPingAgain", PING_AGAIN[i])
-    f:Refresh()
-  end
-  minus:SetScript("OnClick", function() Step(-1) end)
-  plus:SetScript("OnClick", function() Step(1) end)
-  f:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("How long before the same object can ping again. Walking away and back sooner stays quiet; other objects still ping.", 1, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  return f
-end
-
 local function HeightStepper(parent)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(STEPPER_W, 24)
@@ -360,11 +313,25 @@ end
 -- Two rows of 5, spread evenly across the right column.
 local SLOT, SLOT_COLS, SLOT_BAR_W = 40, 5, 306
 local SLOT_GAP = (SLOT_BAR_W - SLOT_COLS * SLOT) / (SLOT_COLS - 1)
-local SLOT_ROW = SLOT + 32
+local SLOT_ROW = SLOT + 20
 
--- The spell on the cursor (dragged from the spellbook or an action bar), or nil.
+-- The spell on the cursor (dragged from the spellbook, an action bar, or a spell macro), or nil.
 local function CursorSpell()
   local kind, a, b, c = GetCursorInfo()
+  if kind == "macro" then
+    if type(a) == "number" and GetMacroSpell then
+      local sp = GetMacroSpell(a)
+      if sp ~= nil and not (issecretvalue and issecretvalue(sp)) then
+        if type(sp) == "number" then return sp end
+        if type(sp) == "string" then
+          local info = C_Spell.GetSpellInfo(sp)
+          local id = info and info.spellID
+          if type(id) == "number" and not (issecretvalue and issecretvalue(id)) then return id end
+        end
+      end
+    end
+    return nil
+  end
   if kind ~= "spell" then return nil end
   if type(c) == "number" then return c end
   if type(a) == "number" and C_SpellBook and C_SpellBook.GetSpellBookItemInfo then
@@ -444,7 +411,7 @@ local function SlotBar(parent)
         GameTooltip:AddLine("Right-click to clear. Drag onto another slot to swap.", 0.6, 0.6, 0.6, true)
       else
         GameTooltip:SetText("Empty slot " .. i, 1, 1, 1)
-        GameTooltip:AddLine("Drag a spell here from your spellbook or action bars.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Drag a spell or spell macro here from your spellbook or action bars.", 0.8, 0.8, 0.8, true)
       end
       GameTooltip:Show()
     end)
@@ -452,8 +419,14 @@ local function SlotBar(parent)
     f.slots[i] = b
   end
 
-  -- A drag that ends anywhere but a slot is dropped: the slot keeps its spell.
-  f:RegisterEvent("CURSOR_CHANGED")
+  -- Only listen to CURSOR_CHANGED while the settings page is actually visible.
+  f:SetScript("OnShow", function(self)
+    self:RegisterEvent("CURSOR_CHANGED")
+  end)
+  f:SetScript("OnHide", function(self)
+    self:UnregisterEvent("CURSOR_CHANGED")
+    dragFrom = nil
+  end)
   f:SetScript("OnEvent", function()
     if dragFrom and not GetCursorInfo() then dragFrom = nil end
   end)
@@ -466,67 +439,6 @@ local function SlotBar(parent)
     end
   end
   return f
-end
-
--- A trinket slot for the mount swap: drop a trinket from your bags or character window on it,
--- right-click to clear.
-local function TrinketSlot(parent, slot, label)
-  local b = CreateFrame("Button", nil, parent)
-  b:SetSize(SLOT, SLOT)
-  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  local bg = b:CreateTexture(nil, "OVERLAY")
-  bg:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-  local pad = math.floor(SLOT * 11 / 40 + 0.5)
-  bg:SetPoint("TOPLEFT", -pad, pad)
-  bg:SetPoint("BOTTOMRIGHT", pad, -pad)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 3, -3)
-  b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  b.label = Text(b, 12, C.INK)
-  b.label:SetPoint("LEFT", b, "RIGHT", 10, 0)
-  b.label:SetText(label)
-
-  local function Drop()
-    local kind, id = GetCursorInfo()
-    if kind ~= "item" then return end
-    if not ns.MountSwap.IsTrinket(id) then
-      ns.Print("only trinkets go in the mount slots.")
-      return
-    end
-    ClearCursor()
-    ns.MountSwap:Set(slot, id)
-    b:Refresh()
-  end
-  b:SetScript("OnReceiveDrag", Drop)
-  b:SetScript("OnClick", function(_, btn)
-    if btn == "RightButton" then
-      ns.MountSwap:Set(slot, nil)
-      b:Refresh()
-    elseif GetCursorInfo() then
-      Drop()
-    end
-  end)
-  b:SetScript("OnEnter", function(self)
-    local id = ns.MountSwap:Get(slot)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if id then
-      GameTooltip:SetItemByID(id)
-      GameTooltip:AddLine("Right-click to clear.", 0.6, 0.6, 0.6, true)
-    else
-      GameTooltip:SetText(label, 1, 1, 1)
-      GameTooltip:AddLine("Drag a trinket here from your bags or character window. Empty: this slot is left alone.", 0.8, 0.8, 0.8, true)
-    end
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  function b:Refresh()
-    local icon = ns.MountSwap.Icon(ns.MountSwap:Get(slot))
-    self.icon:SetTexture(icon)
-    self.icon:SetShown(icon ~= nil)
-  end
-  return b
 end
 
 ---------------------------------------------------------------------------
@@ -579,7 +491,7 @@ local function Build()
     "Show the counter only while you are in combat. The cast bar still shows."))
   combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -8)
 
-  h = Heading(page, "Display", 18, -122, 310)
+  h = Heading(page, "Display", 18, -114, 310)
   local colors = Track(Check(page, "Colours", "colors",
     "Blue in melee range, red in the dead zone, green for your shots, gold for your longest shot only, grey beyond. Off: a white number."))
   colors:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
@@ -595,7 +507,7 @@ local function Build()
   local size = Track(SizeStepper(page))
   size:SetPoint("TOPLEFT", mini, "BOTTOMLEFT", 4, -10)
 
-  h = Heading(page, "Position", 18, -296, 310)
+  h = Heading(page, "Position", 18, -282, 310)
   local place = Track(PlaceStepper(page))
   place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -14)
   local height = Track(HeightStepper(page))
@@ -609,7 +521,7 @@ local function Build()
   local reset = Button(page, "Reset position", STEPPER_CTRL_W, function() ns:ResetPosition() end)
   reset:SetPoint("TOPRIGHT", height, "BOTTOMRIGHT", 0, -12)
 
-  -- Right column: the ready icon and its 10 slots
+  -- Right column: the ready icon (10 slots) and PvP (Killing blow alert)
   h = Heading(page, "Ready icon", 362, -14, 318)
   local showIcon = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
   showIcon:SetSize(24, 24)
@@ -621,20 +533,19 @@ local function Build()
   function showIcon:Refresh() self:SetChecked(ns.db.icon ~= "off") end
   Track(showIcon)
   local note = Text(page, 11, C.INK_MUTED)
-  note:SetPoint("TOPLEFT", showIcon, "BOTTOMLEFT", 2, -6)
+  note:SetPoint("TOPLEFT", showIcon, "BOTTOMLEFT", 2, -4)
   note:SetWidth(310)
   note:SetSpacing(2)
-  note:SetText("Drag up to 10 spells here from your spellbook or action bars. The icon shows the first one you can use on your target right now: in range, off cooldown and usable. Slot 1 comes first.\n\nDrag a slot onto another to swap them. Right-click a slot to clear it.")
+  note:SetText("Drag up to 10 spells or spell macros here (Slot 1 comes first). Drag a slot onto another to swap; right-click to clear.")
   local bar = Track(SlotBar(page))
-  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -44)
+  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -14)
   local slotBtnW = (SLOT_BAR_W - 8) / 2
   local resetSlots = Button(page, "Reset slots", slotBtnW, function()
     ns.Priority:Reset()
     RangeForeverCharDB.slotsTouched = nil
     bar:Refresh()
   end)
-  -- Level with Unlock to move, so both columns end on the same line (bar sits 344 px to its right).
-  resetSlots:SetPoint("TOPLEFT", unlock, "TOPLEFT", 344, 0)
+  resetSlots:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -2, -10)
   local clearSlots = Button(page, "Clear all", slotBtnW, function()
     for i = 1, ns.Priority.MAX do ns.Priority:Clear(i) end
     ns.Priority:Touched()
@@ -642,115 +553,20 @@ local function Build()
   end)
   clearSlots:SetPoint("LEFT", resetSlots, "RIGHT", 8, 0)
 
-  -- Extra tab
-  local exp = Page(frame)
-  exp:SetAllPoints(page)
-  exp:Hide()
-
-  h = Heading(exp, "Looting", 18, -14, 310)
-  local fastLoot = Track(Check(exp, "Fast loot", "fastLoot",
-    "Takes everything from a corpse the moment you open it, without waiting for the loot window. Hold Shift (your auto loot key) to see the loot window instead. Addons can't open several corpses at once: you still open each one."))
-  fastLoot:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-  local lootNote = Text(exp, 11, C.INK_MUTED)
-  lootNote:SetPoint("TOPLEFT", fastLoot, "BOTTOMLEFT", 2, -4)
-  lootNote:SetWidth(300)
-  lootNote:SetSpacing(2)
-  lootNote:SetText("Takes everything from a corpse the moment you open it. Hold Shift to see the loot window instead.")
-
-  h = Heading(exp, "PvP", 362, -14, 318)
-  local kill = Track(Check(exp, "Killing blow alert", "killAlert",
+  h = Heading(page, "PvP", 362, -304, 318)
+  local kill = Track(Check(page, "Killing blow alert", "killAlert",
     "A banner under your character when you land the killing blow on an enemy player."))
-  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-  local killSound = Track(Check(exp, "Play a sound", "killSound",
+  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
+  local killSound = Track(Check(page, "Play a sound", "killSound",
     "Ring the Northshire Abbey bell with the alert."))
-  killSound:SetPoint("LEFT", kill, "LEFT", 150, 0)
-  local testKill = Button(exp, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
+  killSound:SetPoint("LEFT", kill, "LEFT", 154, 0)
+  local testKill = Button(page, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
   testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -6)
 
-  h = Heading(exp, "Mount", 18, 0, 662)
-  h:ClearAllPoints()
-  h:SetPoint("TOPLEFT", lootNote, "BOTTOMLEFT", -2, -22)
-  local mountSwap = Track(Check(exp, "Swap trinkets when mounted", "mountSwap",
-    "Puts on the trinkets below when you mount, and the trinkets you wore back on when you dismount."))
-  mountSwap:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-  local mountTarget = Track(Check(exp, "Swap back when I target an enemy", "mountSwapTarget",
-    "While mounted, targeting an enemy puts your own trinkets back on before the fight. The game doesn't allow trinket swaps in combat."))
-  mountTarget:SetPoint("LEFT", mountSwap, "LEFT", 330, 0)
-  local mountNote = Text(exp, 11, C.INK_MUTED)
-  mountNote:SetPoint("TOPLEFT", mountSwap, "BOTTOMLEFT", 2, -4)
-  mountNote:SetWidth(650)
-  mountNote:SetSpacing(2)
-  mountNote:SetText("Drag a trinket, such as Carrot on a Stick, onto a slot below. It goes on when you mount, and your own trinket goes back on when you dismount. A swap that has to wait for the end of combat happens the moment it ends. Equipping an on-use trinket starts a 30 second cooldown on it. Right-click a slot to clear it.")
-  local upper = Track(TrinketSlot(exp, 13, "Upper trinket slot"))
-  upper:SetPoint("TOPLEFT", mountNote, "BOTTOMLEFT", 6, -16)
-  local lower = Track(TrinketSlot(exp, 14, "Lower trinket slot"))
-  lower:SetPoint("LEFT", upper, "LEFT", 330, 0)
-
-  h = Heading(exp, "Item lock", 18, 0, 662)
-  h:ClearAllPoints()
-  h:SetPoint("TOPLEFT", upper, "BOTTOMLEFT", -8, -22)
-  local itemLock = Track(Check(exp, "Lock items with Alt+Right-click", "itemLock",
-    "Alt+Right-click an item in your bags to lock or unlock it. A locked item can't be sold to a vendor or destroyed."))
-  itemLock:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-  local lockNote = Text(exp, 11, C.INK_MUTED)
-  lockNote:SetPoint("TOPLEFT", itemLock, "BOTTOMLEFT", 2, -4)
-  lockNote:SetWidth(650)
-  lockNote:SetSpacing(2)
-  lockNote:SetText("A padlock marks locked items in your bags. One sold anyway, for example by a junk seller addon, is bought back at once. Locks are saved per character and cover every copy of the item.")
-  local unlockAll = Button(exp, "Unlock all", 120, function()
-    ns.ItemLock:UnlockAll()
-    O.lockCount:Refresh()
-  end)
-  unlockAll:SetPoint("TOPLEFT", lockNote, "BOTTOMLEFT", 0, -10)
-  local lockCount = Text(exp, 12, C.INK)
-  lockCount:SetPoint("LEFT", unlockAll, "RIGHT", 10, 0)
-  function lockCount:Refresh()
-    local n = ns.ItemLock:Count()
-    self:SetText(n == 1 and "1 item locked" or (n .. " items locked"))
-  end
-  O.lockCount = Track(lockCount)
-
-  -- World tab
-  local world = Page(frame)
-  world:SetAllPoints(page)
-  world:Hide()
-
-  h = Heading(world, "Objects near you", 18, -14, 662)
-  local worldOn = Track(Check(world, "Crystal on herbs, ore, chests and quest objects near me", "world",
-    "A floating crystal over the object: faint from a distance, bright once you're close enough to use it."))
-  worldOn:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
-  local worldSound = Track(Check(world, "Play a sound when an object lights up", "worldSound", "A short ping each time the crystal lands on an object near you."))
-  worldSound:SetPoint("TOPLEFT", worldOn, "BOTTOMLEFT", 0, -8)
-  local pingAgain = Track(PingStepper(world))
-  pingAgain:SetPoint("TOPLEFT", worldSound, "BOTTOMLEFT", 4, -8)
-  worldSound:HookScript("OnClick", function(self)
-    if self:GetChecked() then ns.World:Ping() end
-    pingAgain:Refresh()
-  end)
-  local worldNote = Text(world, 11, C.INK_MUTED)
-  worldNote:SetPoint("TOPLEFT", pingAgain, "BOTTOMLEFT", -2, -10)
-  worldNote:SetWidth(650)
-  worldNote:SetSpacing(3)
-  worldNote:SetText("A floating crystal hangs over a herb, an ore vein, a chest or an object for an unfinished quest objective. Blue: you can use it. Red: your skill is too low (shown once you're in reach). Black: a herb or ore vein whose profession you haven't learned. Turn away and it stays where it was for 2 seconds while you stand still; moving ends it. Mailboxes and other objects get none. Hidden in combat.\n\nIt marks the object your Interact key would use, in front of you as far as the game allows (about 15 yards). While this is on, the game gives that object a nameplate; your own settings are put back when you turn this off or log out.")
-
-  local tabs = {}
-  local function Select(which)
-    page:SetShown(which == 1)
-    exp:SetShown(which == 2)
-    world:SetShown(which == 3)
-    for i, b in ipairs(tabs) do
-      if i == which then b:LockHighlight() else b:UnlockHighlight() end
-    end
-  end
-  tabs[3] = Button(header, "World", 90, function() Select(3) end)
-  tabs[3]:SetPoint("RIGHT", -12, 0)
-  tabs[2] = Button(header, "Extra", 90, function() Select(2) end)
-  tabs[2]:SetPoint("RIGHT", tabs[3], "LEFT", -6, 0)
-  tabs[1] = Button(header, "General", 90, function() Select(1) end)
-  tabs[1]:SetPoint("RIGHT", tabs[2], "LEFT", -6, 0)
-  Select(1)
-
   frame:SetScript("OnShow", function()
+    sub:SetText(ns.arsenalActive
+      and "Paused while Arsenal Forever is enabled — disable one to avoid duplicates."
+      or "Distance to your target, always in sight.")
     unlock:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
     for _, c in ipairs(frame.controls) do c:Refresh() end
   end)

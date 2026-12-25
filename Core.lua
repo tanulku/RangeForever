@@ -35,16 +35,43 @@ ns.DEFAULTS = {
   icon = "longest",     -- "longest" (your longest shot) or "off"
   friendly = true,      -- show on friendly targets
   combatOnly = false,   -- only show the counter in combat
-  killAlert = false,    -- banner and sound when you land a killing blow on an enemy player
-  killSound = true,     -- Northshire Abbey bell with the killing blow alert
-  fastLoot = false,     -- take everything from a corpse at once (Loot.lua)
-  mountSwap = true,     -- wear the mount trinkets picked in the Extra tab while mounted (MountSwap.lua)
-  mountSwapTarget = true, -- put your own trinkets back when you target an enemy while mounted
-  itemLock = true,      -- Alt+Right-click locks bag items against selling and destroying (ItemLock.lua)
-  world = true,         -- a crystal on a useful object near you (World.lua)
-  worldSound = false,   -- a ping when the crystal lands on an object
-  worldPingAgain = 2,   -- s; the same object pings again only after this long
+  killAlert = false,      -- banner and sound when you land a killing blow on an enemy player
+  killSound = true,       -- Northshire Abbey bell with the killing blow alert
 }
+
+local OBSOLETE_DB_KEYS = { "fastLoot", "mountSwap", "mountSwapTarget", "itemLock", "world", "worldSound", "worldPingAgain" }
+local OBSOLETE_CHAR_KEYS = { "mountTrinkets", "mountSaved", "lockedItems" }
+
+local function CleanupRemovedFeatures()
+  if type(RangeForeverDB) == "table" then
+    if not ns.arsenalActive and not (InCombatLockdown and InCombatLockdown()) and type(RangeForeverDB.worldSaved) == "table" then
+      for cvar, value in pairs(RangeForeverDB.worldSaved) do
+        if value ~= nil and GetCVar and GetCVar(cvar) ~= nil then
+          pcall(SetCVar, cvar, value)
+        end
+      end
+      RangeForeverDB.worldSaved = nil
+    end
+    for _, k in ipairs(OBSOLETE_DB_KEYS) do
+      RangeForeverDB[k] = nil
+    end
+  end
+  if type(RangeForeverCharDB) == "table" then
+    for _, k in ipairs(OBSOLETE_CHAR_KEYS) do
+      RangeForeverCharDB[k] = nil
+    end
+  end
+end
+
+local function IsArsenalLoaded()
+  if _G.ArsenalForever ~= nil then return true end
+  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if loaded then
+    local ok, yes = pcall(loaded, "ArsenalForever")
+    if ok and yes then return true end
+  end
+  return false
+end
 
 -- Removed name features (Hide friendly player names, Show my guild members' names, the guild
 -- markers and Hide friendly names): once, put back the game settings they had changed (saved by
@@ -123,6 +150,10 @@ end
 
 -- Unlocked: a visible box you can drag; locked: invisible and click-through.
 function ns:SetUnlocked(on)
+  if ns.arsenalActive and on then
+    Print("Arsenal Forever is active and handles the range HUD — use /af unlock or disable one of the two addons.")
+    return
+  end
   anchor:EnableMouse(on)
   anchor.label:SetShown(on)
   if on then
@@ -156,9 +187,6 @@ function ns:ApplySettings()
   ns.CastBar:ApplySettings()
   ns.KillingBlow:ApplySettings()
   ns.Minimap:Init()
-  ns.MountSwap:Update()
-  ns.ItemLock:Refresh()
-  ns.World:Apply()
 end
 
 ---------------------------------------------------------------------------
@@ -233,7 +261,7 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function(_, event, arg)
+frame:SetScript("OnEvent", function(_, event, arg, arg2)
   if event == "ADDON_LOADED" then
     if arg == ADDON then
       RangeForeverDB = RangeForeverDB or {}
@@ -247,24 +275,34 @@ frame:SetScript("OnEvent", function(_, event, arg)
       ApplyPosition()
     end
   elseif event == "PLAYER_LOGIN" then
+    ns.arsenalActive = IsArsenalLoaded()
     RestoreNameSettings()
-    ns.Range:Build()
-    -- Item data arrives later; spells change with talents and level-ups.
-    for _, ev in ipairs({ "SPELLS_CHANGED", "GET_ITEM_INFO_RECEIVED", "PLAYER_TALENT_UPDATE" }) do
-      pcall(frame.RegisterEvent, frame, ev)
+    CleanupRemovedFeatures()
+    if ns.arsenalActive then
+      Print("Arsenal Forever is already enabled and includes Range Forever. Pausing Range Forever's counter, cast bar, and alerts to avoid duplicates — you can safely disable standalone Range Forever.")
+      if ns.Range and ns.Range.SetActive then ns.Range:SetActive(false) end
+      pcall(RegisterSettings)
+      ns:ApplySettings()
+    else
+      -- Register before Build so synchronous ITEM_DATA_LOAD_RESULT / GET_ITEM_INFO_RECEIVED events aren't missed.
+      for _, ev in ipairs({ "SPELLS_CHANGED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "PLAYER_TALENT_UPDATE" }) do
+        pcall(frame.RegisterEvent, frame, ev)
+      end
+      ns.Range:Build()
+      frame:RegisterEvent("PLAYER_TARGET_CHANGED")
+      frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+      frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+      pcall(RegisterSettings)
+      ns.Display:Refresh()
+      ns:ApplySettings()
     end
-    frame:RegisterEvent("PLAYER_TARGET_CHANGED")
-    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-    pcall(RegisterSettings)
-    ns.Minimap:Init()
-    ns.Display:Refresh()
-    ns:ApplySettings()
   elseif event == "PLAYER_TARGET_CHANGED" then
     ns.Display:Refresh()
   elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
     ns.Display:UpdateVisibility()
-  elseif event ~= "GET_ITEM_INFO_RECEIVED" or ns.Range:IsRequestedItem(arg) then
+  elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
+    if arg2 ~= false and ns.Range:IsRequestedItem(arg) then RebuildSoon() end
+  else
     RebuildSoon()
   end
 end)
@@ -274,6 +312,10 @@ end)
 ---------------------------------------------------------------------------
 -- /rf list: every check and its answer for your current target.
 local function List()
+  if ns.arsenalActive then
+    Print("paused while Arsenal Forever is enabled — use /af list instead.")
+    return
+  end
   if not UnitExists("target") then
     Print("target something first.")
     return
@@ -300,8 +342,6 @@ SlashCmdList.RANGEFOREVER = function(msg)
     ns:ResetPosition()
   elseif msg == "kbdebug" then
     ns.KillingBlow:ToggleDebug()
-  elseif msg == "worlddebug" then
-    ns.World:Debug()
   elseif msg == "" or msg == "settings" or msg == "options" then
     ns.Options:Toggle()
   else
@@ -309,6 +349,5 @@ SlashCmdList.RANGEFOREVER = function(msg)
     print("  /rf - settings   /rf unlock - drag the indicator   /rf lock - lock it   /rf reset - back to default")
     print("  /rf list - every range check for your target")
     print("  /rf kbdebug - print what the game reports around killing blows")
-    print("  /rf worlddebug - what the world crystal sees on the object near you")
   end
 end

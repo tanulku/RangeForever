@@ -103,8 +103,10 @@ end
 
 -- Cooldowns. The game can hide them from addons in combat; then the addon's own record is used:
 -- when you last cast the spell (castAt) and how long its cooldown was when it could be read
--- (cdLen), or the spell's base cooldown.
-local castAt, cdLen = {}, {}
+-- (cdLen), or the spell's base cooldown. End times are cached until SPELL_UPDATE_COOLDOWN /
+-- SPELLS_CHANGED / UNIT_SPELLCAST_SUCCEEDED to avoid GetSpellCooldown table allocations every tick.
+local castAt, cdLen, cdEnd = {}, {}, {}
+local cdEventsOk = false
 
 -- Spell names by ID (they never change), so the cooldown check doesn't look them up every tick.
 local names = {}
@@ -123,13 +125,26 @@ end
 
 -- Off cooldown? The global cooldown (1.5 s or less) doesn't count.
 local function Ready(id)
+  if cdEventsOk then
+    local ends = cdEnd[id]
+    if ends == 0 then return true end
+    if ends and GetTime() < ends then return false end
+  end
   local name = SpellName(id)
   local c = C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(id)
+  if c and c.isEnabled ~= nil and not issecret(c.isEnabled) and (c.isEnabled == false or c.isEnabled == 0) then
+    return false
+  end
   local start, duration = c and c.startTime, c and c.duration
-  if start ~= nil and duration ~= nil and not issecret(start) and not issecret(duration) then
-    if start == 0 or duration <= 1.5 then return true end
+  if not issecret(start) and not issecret(duration) and start ~= nil and duration ~= nil then
+    if start == 0 or duration <= 1.5 then
+      if cdEventsOk then cdEnd[id] = 0 end
+      return true
+    end
     if name then cdLen[name] = duration end
-    return start + duration - GetTime() <= 0
+    local ends = start + duration
+    if cdEventsOk then cdEnd[id] = ends end
+    return ends - GetTime() <= 0
   end
   -- Hidden: work it out from your last cast of the spell.
   local t = name and castAt[name]
@@ -144,8 +159,25 @@ local function Ready(id)
 end
 
 local casts = CreateFrame("Frame")
-pcall(casts.RegisterUnitEvent, casts, "UNIT_SPELLCAST_SUCCEEDED", "player")
-casts:SetScript("OnEvent", function(_, _, _, _, spellID)
+local castEventsOn = false
+local function SyncCastEvents(on)
+  on = on and true or false
+  if on == castEventsOn then return end
+  castEventsOn = on
+  if on then
+    pcall(casts.RegisterUnitEvent, casts, "UNIT_SPELLCAST_SUCCEEDED", "player")
+    cdEventsOk = pcall(casts.RegisterEvent, casts, "SPELL_UPDATE_COOLDOWN")
+    pcall(casts.RegisterEvent, casts, "SPELLS_CHANGED")
+    pcall(casts.RegisterEvent, casts, "UPDATE_SHAPESHIFT_FORM")
+  else
+    casts:UnregisterAllEvents()
+    cdEventsOk = false
+  end
+end
+casts:SetScript("OnEvent", function(_, event, _, _, spellID)
+  wipe(cdEnd)
+  if ns.Priority and ns.Priority.InvalidateOverrides then ns.Priority:InvalidateOverrides() end
+  if event ~= "UNIT_SPELLCAST_SUCCEEDED" then return end
   if spellID == nil or issecret(spellID) then return end
   local name = SpellName(spellID)
   if name then castAt[name] = GetTime() end
@@ -164,19 +196,34 @@ end
 -- Without a nameplate (nameplates off, beyond nameplate range) only the one above you shows.
 local function Pin(noPlate)
   local plate = not noPlate and TargetPlate() or nil
-  local y = PLATE_GAP + ns.db.plateY
+  local marker = plate and (plate.NemesisForeverMarker or plate.ArsenalNemesisMarker)
+  local markerShown = marker and marker.IsShown and not issecret(marker:IsShown()) and marker:IsShown()
+  local extraY = markerShown and 20 or 0
+  local y = PLATE_GAP + ns.db.plateY + extraY
   if plate ~= onPlate.plate or y ~= onPlate.y then
     onPlate.plate, onPlate.y = plate, y
     onPlate:ClearAllPoints()
     if plate then onPlate:SetPoint("BOTTOM", plate, "TOP", 0, y) end
   end
-  onPlate:SetShown(plate ~= nil)
-  me:SetShown(not plate or ns.db.attach == "both")
+  local showPlate = plate ~= nil
+  if onPlate:IsShown() ~= showPlate then onPlate:SetShown(showPlate) end
+  local showMe = not plate or ns.db.attach == "both"
+  if me:IsShown() ~= showMe then me:SetShown(showMe) end
 end
 
 local plates = CreateFrame("Frame")
-pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_ADDED")
-pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_REMOVED")
+local plateEventsOn = false
+local function SyncPlateEvents()
+  local want = (not ns.arsenalActive and ns.db and ns.db.attach ~= "character") and true or false
+  if want == plateEventsOn then return end
+  plateEventsOn = want
+  if want then
+    pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_ADDED")
+    pcall(plates.RegisterEvent, plates, "NAME_PLATE_UNIT_REMOVED")
+  else
+    plates:UnregisterAllEvents()
+  end
+end
 plates:SetScript("OnEvent", function(_, event, unit)
   if not frame then return end
   if event == "NAME_PLATE_UNIT_ADDED" then
@@ -199,21 +246,43 @@ local function Position()
   return x, y
 end
 
+local shownIcon
+
+local function TargetDead()
+  if UnitIsDeadOrGhost then
+    local v = UnitIsDeadOrGhost("target")
+    if not issecret(v) and v == true then return true end
+  end
+  if UnitIsDead then
+    local v = UnitIsDead("target")
+    if not issecret(v) and v == true then return true end
+  end
+  if UnitIsCorpse then
+    local v = UnitIsCorpse("target")
+    if not issecret(v) and v == true then return true end
+  end
+  return false
+end
+
 local function Tick(dt)
   -- Real time, so a remembered or paused estimate ages while the counter is hidden.
   clock = GetTime()
-  Pin()
+  if ns.db.attach ~= "character" then Pin() end
   local lo, hi, state = ns.Range:Measure("target")
-  local pickId = ns.db.icon ~= "off" and ns.Priority:Pick(Ready, state, UnitCanAttack("player", "target"))
-  for _, f in ipairs(counters) do
-    if not pickId then
-      f.icon:Hide()
-    else
-      if pickId ~= f.icon.spellId then
-        f.icon.spellId = pickId
-        f.icon:SetTexture(C_Spell.GetSpellTexture(pickId))
+  local pickId = (ns.db.icon ~= "off" and not TargetDead())
+    and ns.Priority:Pick(Ready, state, ns.Range.hostile, lo, hi) or nil
+  if pickId ~= shownIcon then
+    shownIcon = pickId
+    for _, f in ipairs(counters) do
+      if not pickId then
+        f.icon:Hide()
+      else
+        if pickId ~= f.icon.spellId then
+          f.icon.spellId = pickId
+          f.icon:SetTexture(C_Spell.GetSpellTexture(pickId))
+        end
+        f.icon:Show()
       end
-      f.icon:Show()
     end
   end
   local ps = Speed("player")
@@ -306,8 +375,9 @@ local function Draw(elapsed)
   local whole = math.min(99, math.floor(shown))
   if whole ~= shownWhole or plus ~= shownPlus then
     shownWhole, shownPlus, shownText = whole, plus, nil
+    local text = whole >= 99 and "99+" or (plus and (whole .. "+") or tostring(whole))
     for _, f in ipairs(counters) do
-      f.text:SetText(whole >= 99 and "99+" or whole .. (plus and "+" or ""))
+      f.text:SetText(text)
       f.unit:SetShown(ns.db.showYd)
     end
   end
@@ -377,13 +447,16 @@ local function Build()
       Tick(acc)
       acc = 0
     end
-    Draw(elapsed)
+    if (noData and shownText ~= "?") or (not noData and goal and (shown ~= goal or shownWhole == nil or plus ~= shownPlus)) then
+      Draw(elapsed)
+    end
   end)
   frame:Hide()
 end
 
 -- Shown for a target that isn't you, if the settings allow it (friendly targets, combat only).
 local function Wanted()
+  if ns.arsenalActive then return false end
   if not UnitExists("target") or UnitIsUnit("target", "player") then return false end
   if not ns.db.friendly and not UnitCanAttack("player", "target") then return false end
   if ns.db.combatOnly and not (InCombatLockdown() or UnitAffectingCombat("player")) then return false end
@@ -404,7 +477,15 @@ end
 
 -- Settings that change the look: size and the parts that are switched off.
 function D:ApplySettings()
+  if ns.arsenalActive then
+    SyncCastEvents(false)
+    SyncPlateEvents()
+    if frame then frame:Hide() end
+    return
+  end
   if not frame then Build() end
+  SyncCastEvents(true)
+  SyncPlateEvents()
   frame:SetScale(ns.db.scale)
   for _, f in ipairs(counters) do f.unit:SetShown(ns.db.showYd and f.text:GetText() ~= "?") end
   Pin()
@@ -412,13 +493,19 @@ function D:ApplySettings()
 end
 
 function D:Refresh()
+  if ns.arsenalActive then
+    SyncCastEvents(false)
+    SyncPlateEvents()
+    if frame then frame:Hide() end
+    return
+  end
   if not frame then Build() end
   -- Keep the old target's estimate; resume the new one's if it was seen recently, otherwise
   -- start from nothing (no glide from the old target's distance).
   Remember()
   currentGUID = TargetGUID()
   est, validating = Recall(currentGUID)
-  goal, shown, noData, acc = nil, nil, true, 0
+  goal, shown, noData, acc, shownWhole = nil, nil, true, 0, nil
   local show = Wanted()
   Pin()
   frame:SetShown(show)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 - Standalone relaunch (2026-12-24)
+
+### Changed
+- Full `1.0.0` release focused strictly on the range toolset (**Live Target Distance Counter**, colour bands, **10-slot Ready Icon**, **Compact Cast Bar**) and **Killing Blow Alert** (`/rf kbdebug`).
+- Synced shared modules (`Range.lua`, `Priority.lua`, `Display.lua`, `CastBar.lua`, `KillingBlow.lua`) with **Arsenal Forever**:
+  - Curated multi-class **Ready Icon** defaults for all 9 classes (preserving Hunter's longest-reach shot order), action-bar macro drag support, point-blank AoE radius checks, dual-purpose spell support, spell override resolution (`UPDATE_SHAPESHIFT_FORM`), toggle-cooldown guards (`isEnabled`), and automatic icon hiding on dead/corpse targets.
+  - Cooldown caching, aura-storm range refresh throttling, friendly-target `nil`-item and pet-spell isolation, dynamic event isolation for the cast bar, nameplate listener, and `CURSOR_CHANGED`, and retried battleground scoreboard **Killing Blow Alert** detection.
+- Simplified `/rf` settings to a single clean two-column page (moving **Killing Blow Alert** into **PvP**), added Blizzard **AddOn Compartment** support (`RangeForever_OnCompartment*`), and updated the addon and minimap icons to the finalized crosshair emblem (with neutral dark backdrop).
+- Coordinated nameplate offset above both `NemesisForeverMarker` and `ArsenalNemesisMarker` (secret-value safe).
+
+### Added
+- **Arsenal Forever coexistence:** Separate folders, SavedVariables (`RangeForeverDB` / `RangeForeverCharDB`), frame names, slash commands, and AddOn Compartment globals ensure zero conflicts when installed alongside **Arsenal Forever**. When both addons are enabled, Range Forever prints a one-time login reminder and automatically pauses its counter, cast bar, events, and alerts to prevent duplicates.
+
+### Removed
+- **Fast Loot**, **Mount Trinket Swap**, **Item Lock**, and **Floating World Crystal** (including the **Extra** and **World** tabs and `/rf worlddebug`). Existing Range Forever settings carry over unchanged; any previously saved World Crystal CVars are restored on login when Arsenal Forever is not active. Users who want all-in-one features can use **Arsenal Forever**, and users who want gathering/crystal features standalone can use **Spot Forever**.
+
 ## 0.8.3-beta - Quest object names
 
 ### Fixed

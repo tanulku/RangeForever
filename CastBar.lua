@@ -65,8 +65,10 @@ holder:SetScript("OnDragStop", function(self)
 end)
 
 local shift = CreateFrame("Frame")
-shift:RegisterEvent("MODIFIER_STATE_CHANGED")
-shift:SetScript("OnEvent", UpdateMouse)
+shift:SetScript("OnEvent", function()
+  if not unlocked and not moving and not holder:IsVisible() then return end
+  UpdateMouse()
+end)
 
 -- A cast that ends mid-drag hides the bar; keep where it was dropped.
 holder:SetScript("OnHide", function(self)
@@ -143,6 +145,11 @@ end
 
 -- Your current cast or channel; while unlocked a half-full sample to drag, else hidden.
 local function Read()
+  if ns.arsenalActive then
+    startT = nil
+    holder:Hide()
+    return
+  end
   local name, _, _, startMS, endMS = UnitCastingInfo("player")
   channel = false
   if not name then
@@ -172,33 +179,46 @@ end
 
 holder:SetScript("OnUpdate", function(self)
   if not startT then return end
-  local p = (GetTime() - startT) / math.max(0.001, endT - startT)
+  local now = GetTime()
+  local p = (now - startT) / math.max(0.001, endT - startT)
   if p >= 1 then
     if unlocked then Read() else self:Hide() end
     return
   end
   bar:SetValue(channel and 1 - p or p)
   -- The timer shows one decimal, so it only needs redrawing 10 times a second.
-  local now = GetTime()
   if self.time and now >= timerAt then
     timerAt = now + 0.1
     self.time:SetFormattedText("%.1f", math.max(0, endT - now))
   end
 end)
 
-local events = CreateFrame("Frame")
-for _, ev in ipairs({
+local CAST_EVENTS = {
   "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
   "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED",
   "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE",
-}) do
-  pcall(events.RegisterUnitEvent, events, ev, "player")
-end
+}
+local events = CreateFrame("Frame")
 events:SetScript("OnEvent", Read)
+
+local eventsOn = false
+local function SyncEvents(on)
+  on = on and true or false
+  if on == eventsOn then return end
+  eventsOn = on
+  events:UnregisterAllEvents()
+  shift:UnregisterAllEvents()
+  if not on then return end
+  for _, ev in ipairs(CAST_EVENTS) do
+    pcall(events.RegisterUnitEvent, events, ev, "player")
+  end
+  pcall(shift.RegisterEvent, shift, "MODIFIER_STATE_CHANGED")
+end
 
 ns.CastBar = {}
 function ns.CastBar:ApplySettings()
   if not bar then Build() end
+  SyncEvents(not ns.arsenalActive and ns.db and ns.db.castbar)
   holder:SetScale(ns.db.scale)
   Inset()
   Position()

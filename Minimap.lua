@@ -7,7 +7,6 @@ local MM = {}
 ns.Minimap = MM
 
 local ICON = "Interface\\AddOns\\RangeForever\\Media\\minimap"
-local BG_COLORS = { Alliance = { 0.09, 0.23, 0.41 }, Horde = { 0.48, 0.12, 0.12 } }
 
 local button
 
@@ -18,9 +17,12 @@ local function UpdatePosition()
   button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
 end
 
-local function ShowTooltip(owner)
-  GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+local function ShowTooltip(owner, anchor)
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
   GameTooltip:AddLine("Range Forever", 0.91, 0.77, 0.36)
+  if ns.arsenalActive then
+    GameTooltip:AddLine("Paused while Arsenal Forever is enabled", 0.85, 0.68, 0.35)
+  end
   GameTooltip:AddLine(ns:IsUnlocked() and "Left-click: lock the indicator" or "Left-click: unlock the indicator to drag it",
     0.8, 0.8, 0.8)
   GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
@@ -41,8 +43,7 @@ local function Build()
   bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
   bg:SetSize(24, 24)
   bg:SetPoint("CENTER", 0, 1)
-  local c = BG_COLORS[UnitFactionGroup("player")] or BG_COLORS.Alliance
-  bg:SetVertexColor(c[1], c[2], c[3], 1)
+  bg:SetVertexColor(0.08, 0.06, 0.06, 1)
 
   local icon = button:CreateTexture(nil, "ARTWORK")
   icon:SetTexture(ICON)
@@ -74,7 +75,7 @@ local function Build()
     end)
   end)
   button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-  button:SetScript("OnEnter", ShowTooltip)
+  button:SetScript("OnEnter", function(self) ShowTooltip(self) end)
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
@@ -82,4 +83,20 @@ function MM:Init()
   if not button then Build() end
   UpdatePosition()
   button:SetShown(ns.db.minimapButton)
+end
+
+function RangeForever_OnCompartmentClick(_, btn)
+  if btn == "RightButton" then
+    ns:OpenSettings()
+  else
+    ns:ToggleUnlocked()
+  end
+end
+
+function RangeForever_OnCompartmentEnter(_, menuButton)
+  ShowTooltip(menuButton, "ANCHOR_LEFT")
+end
+
+function RangeForever_OnCompartmentLeave()
+  GameTooltip:Hide()
 end

@@ -7,6 +7,9 @@
 ## SavedVariables: RangeForeverDB
 ## SavedVariablesPerCharacter: RangeForeverCharDB
 ## IconTexture: Interface\AddOns\RangeForever\Media\icon
+## AddonCompartmentFunc: RangeForever_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: RangeForever_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: RangeForever_OnCompartmentLeave
 
 Core.lua
 Items.lua
@@ -16,9 +19,5 @@ Estimator.lua
 Display.lua
 CastBar.lua
 KillingBlow.lua
-Loot.lua
-ItemLock.lua
-MountSwap.lua
-World.lua
 Options.lua
 Minimap.lua

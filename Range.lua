@@ -11,7 +11,22 @@ local ADDON, ns = ...
 
 local R = {}
 ns.Range = R
-R.attacks = {}   -- your ranged attacks, longest reach first (see Build)
+R.attacks = {}      -- your ranged attacks, longest reach first (see Build)
+R.abilities = {}    -- all known active player spells (melee, ranged, heals, utility), for Priority defaults
+R.hostile = false   -- whether the last Measure unit was attackable
+R.spellRange = {}   -- last Measure's target spell range answers, keyed by spell name
+
+-- Auto-attack / filler shoot & throw spells skipped when populating default Priority slots.
+local AUTO_IDS = {
+  [75] = true,    -- Auto Shot
+  [2480] = true,  -- Shoot Bow
+  [2764] = true,  -- Throw
+  [3018] = true,  -- Shoot
+  [5019] = true,  -- Shoot Wand
+  [6603] = true,  -- Auto Attack
+  [7918] = true,  -- Shoot Crossbow
+  [7919] = true,  -- Shoot Gun
+}
 
 local MAX_STEP = 100   -- some spells reach "anywhere"; no attack reaches past the longest item step
 local MELEE = 5        -- yd; melee abilities report range 0, their reach counts as this step
@@ -21,11 +36,49 @@ local issecret = issecretvalue or function() return false end
 local INTERACT = { [3] = 8, [4] = 28 }
 local INTERACT_RACE = { Tauren = { [3] = 6, [4] = 25 }, Scourge = { [3] = 7, [4] = 27 } }
 
-local RANGE_TTL = 1   -- s; how often spell reaches are re-read (talents and buffs move them)
+local RANGE_TTL = 10   -- s; fallback refresh interval (player UNIT_AURA also marks ranges dirty)
+local RANGE_MIN_REFRESH = 0.5   -- s; throttle aura-driven range rebuilds during buff/HoT storms
 
-local steps = {}    -- { range, harmItem, friendItem, interact }
-local spells = {}   -- { id, name, harm, help, mn, mx } (mn, mx: the reach, refreshed every RANGE_TTL)
+local steps = {}    -- { range, harmItems, friendItems, interact }
+local spells = {}   -- { id, name, harm, help, pet, mn, mx } (mn, mx: the reach, refreshed on aura/TTL)
 local rangesAt = -math.huge
+local rangesDirty = false
+local nilStepGUID
+local nilSteps = {}
+
+local auraFrame
+if CreateFrame then
+  auraFrame = CreateFrame("Frame")
+  if auraFrame and auraFrame.RegisterUnitEvent and auraFrame.SetScript then
+    pcall(auraFrame.RegisterUnitEvent, auraFrame, "UNIT_AURA", "player")
+    auraFrame:SetScript("OnEvent", function() rangesDirty = true end)
+  end
+end
+
+function R:SetActive(on)
+  if not auraFrame then return end
+  if on then
+    if auraFrame.RegisterUnitEvent then pcall(auraFrame.RegisterUnitEvent, auraFrame, "UNIT_AURA", "player") end
+  else
+    if auraFrame.UnregisterAllEvents then auraFrame:UnregisterAllEvents() end
+  end
+end
+
+-- Spells that target your own pet: IsSpellInRange checks your pet even when you target another
+-- friendly player or NPC, which would clamp that target's range to your pet's distance.
+-- Matched by name (any rank, any language) from their first ranks.
+local PET_SPELL_IDS = { 136, 755, 883, 982, 1002, 2641, 6991, 18708, 19028, 19574, 19577, 34026 }
+local petSpells
+local function IsPetSpell(name)
+  if not petSpells then
+    petSpells = {}
+    for _, id in ipairs(PET_SPELL_IDS) do
+      local info = C_Spell.GetSpellInfo(id)
+      if info and not issecret(info.name) and info.name then petSpells[info.name] = true end
+    end
+  end
+  return name ~= nil and petSpells[name] == true
+end
 
 -- Scratch lists for Measure, emptied on each call. Their entry tables are kept in pools and reused,
 -- so a tick doesn't allocate a table for every check.
@@ -44,7 +97,7 @@ end
 
 -- true / false, or nil when the game gives no (or a hidden) answer.
 local function Bool(v)
-  if v == nil or issecret(v) then return nil end
+  if issecret(v) or v == nil then return nil end
   if v == true or v == 1 then return true end
   if v == false or v == 0 then return false end
   return nil
@@ -115,15 +168,19 @@ end
 -- the cache events coming).
 local requested = {}
 
-local function PickItem(ids)
+local function PickItems(ids)
+  local out
   for i = 2, #ids do
     local id = ids[i]
-    if C_Item.IsItemDataCachedByID(id) then return id end
-    if not requested[id] then
+    if C_Item.IsItemDataCachedByID(id) then
+      if not out then out = {} end
+      out[#out + 1] = id
+    elseif not requested[id] then
       requested[id] = true
       C_Item.RequestLoadItemDataByID(id)
     end
   end
+  return out
 end
 
 -- Did the game just finish loading an item this addon asked for? (Core.lua rebuilds then.)
@@ -148,13 +205,13 @@ end
 function R:Build()
   wipe(steps)
   wipe(spells)
-  for _, ids in ipairs(ns.HARM_ITEMS) do Step(ids[1]).harmItem = PickItem(ids) end
-  for _, ids in ipairs(ns.FRIEND_ITEMS) do Step(ids[1]).friendItem = PickItem(ids) end
+  for _, ids in ipairs(ns.HARM_ITEMS) do Step(ids[1]).harmItems = PickItems(ids) end
+  for _, ids in ipairs(ns.FRIEND_ITEMS) do Step(ids[1]).friendItems = PickItems(ids) end
   local _, race = UnitRace("player")
   for index, range in pairs(INTERACT_RACE[race] or INTERACT) do Step(range).interact = index end
   for i = #steps, 1, -1 do
     local s = steps[i]
-    if not s.harmItem and not s.friendItem and not s.interact then table.remove(steps, i) end
+    if not s.harmItems and not s.friendItems and not s.interact then table.remove(steps, i) end
   end
   table.sort(steps, function(a, b) return a.range < b.range end)
 
@@ -162,19 +219,63 @@ function R:Build()
   -- spell once. Melee abilities report a range of 0 ("Melee Range"); they are kept too, and
   -- spells with no unit target simply never give a range answer.
   local seen = {}
+  local seenAb = {}
+  wipe(R.abilities)
   for _, id in ipairs(Spellbook()) do
     local info = C_Spell.GetSpellInfo(id)
-    if info and not seen[info.name] then
-      seen[info.name] = true
-      -- Only harmful and helpful spells are ever checked (see Measure).
-      local harm, help = C_Spell.IsSpellHarmful(id), C_Spell.IsSpellHelpful(id)
-      if harm or help then
-        spells[#spells + 1] = { id = id, name = info.name, harm = harm, help = help }
-        ReadRanges(spells[#spells])
+    if info then
+      local harm, help
+      if not seen[info.name] then
+        seen[info.name] = true
+        -- Only harmful and helpful spells are ever checked (see Measure).
+        harm, help = C_Spell.IsSpellHarmful(id), C_Spell.IsSpellHelpful(id)
+        if harm or help then
+          spells[#spells + 1] = {
+            id = id, name = info.name, harm = harm, help = help,
+            pet = IsPetSpell(info.name),
+            mn = info.minRange or 0, mx = info.maxRange or 0,
+          }
+        end
+      end
+      if info.name and not issecret(info.name) then
+        if harm == nil then harm = C_Spell.IsSpellHarmful(id) end
+        if help == nil then help = C_Spell.IsSpellHelpful(id) end
+        local auto = AUTO_IDS[id] and true or false
+        if not auto and C_Spell.IsAutoRepeatSpell then
+          local a = C_Spell.IsAutoRepeatSpell(id)
+          if a and not issecret(a) then auto = true end
+        end
+        if not auto and C_Spell.IsAutoAttackSpell then
+          local a = C_Spell.IsAutoAttackSpell(id)
+          if a and not issecret(a) then auto = true end
+        end
+        local ab = seenAb[info.name]
+        if ab then
+          ab.id = id
+          if harm then ab.harm = true end
+          if help then ab.help = true end
+          if auto then ab.auto = true end
+        else
+          ab = {
+            id = id,
+            name = info.name,
+            harm = harm and true or false,
+            help = help and true or false,
+            pet = IsPetSpell(info.name),
+            min = info.minRange or 0,
+            max = info.maxRange or 0,
+            auto = auto,
+          }
+          seenAb[info.name] = ab
+          R.abilities[#R.abilities + 1] = ab
+        end
       end
     end
   end
   rangesAt = GetTime()
+  rangesDirty = false
+  nilStepGUID = nil
+  wipe(nilSteps)
 
   -- Your ranged attacks, for the ready-icon slots' defaults: harmful, a real reach (not melee,
   -- not a 100 yd mark). Auto Shot / Shoot repeat on their own and never have a cooldown.
@@ -212,28 +313,59 @@ end
 --   "none"  the game gave no spell answers
 function R:Measure(unit, wantDetail)
   local now = GetTime()
-  if now - rangesAt >= RANGE_TTL then
+  if (rangesDirty and now - rangesAt >= RANGE_MIN_REFRESH) or now - rangesAt >= RANGE_TTL then
+    rangesDirty = false
     rangesAt = now
-    for _, sp in ipairs(spells) do ReadRanges(sp) end
+    for _, sp in ipairs(spells) do
+      if sp.mx > 0 then ReadRanges(sp) end
+    end
   end
   local hostile = UnitCanAttack("player", unit) and true or false
+  R.hostile = hostile
   -- The game blocks item and interact checks on friendly units in combat.
   local restricted = InCombatLockdown() and not hostile
   wipe(plain)
   wipe(mins)
   wipe(attacks)   -- { id, min, max, inRange } for enemy attacks with a real range
   wipe(shared)
+  wipe(R.spellRange)
   local detail = wantDetail and {} or nil
   local answered, meleeIn, helpIn = false, false, false
 
+  local useNilCache = false
+  if not detail and UnitGUID then
+    local guid = UnitGUID(unit)
+    if not issecret(guid) and guid ~= nil then
+      useNilCache = true
+      if guid ~= nilStepGUID then
+        nilStepGUID = guid
+        wipe(nilSteps)
+      end
+    end
+  end
+
+  local itemSecret = false
   for _, s in ipairs(steps) do
-    local item = hostile and s.harmItem or (not hostile and s.friendItem)
+    local items = hostile and s.harmItems or (not hostile and s.friendItems)
     local v, why
-    if item and not restricted then
-      local raw = C_Item.IsItemInRange(item, unit)
-      if not issecret(raw) then
-        v = (raw == true or raw == 1)
-        if detail then why = "item " .. item end
+    if items and not restricted and not itemSecret and not (useNilCache and nilSteps[s]) then
+      for i = 1, #items do
+        local id = items[i]
+        local raw = C_Item.IsItemInRange(id, unit)
+        if issecret(raw) then
+          itemSecret = true
+          if detail then why = "secret" end
+          break
+        end
+        v = Bool(raw)
+        if v ~= nil then
+          if i > 1 then items[1], items[i] = id, items[1] end
+          if detail then why = "item " .. id end
+          break
+        end
+      end
+      if useNilCache and v == nil and not itemSecret then
+        nilSteps[s] = true
       end
     end
     if v == nil and s.interact and not restricted then
@@ -244,22 +376,44 @@ function R:Measure(unit, wantDetail)
     if detail then detail[#detail + 1] = { s.range, v, why or "-" } end
   end
 
+  -- Party and raid members give a 40 yd answer via UnitInRange even in combat.
+  if not hostile and UnitInRange then
+    local in40, checked = UnitInRange(unit)
+    if not issecret(checked) and checked == true then
+      local v = Bool(in40)
+      if v ~= nil then
+        Add(plain, pools.plain, 40, v)
+        if detail then detail[#detail + 1] = { 40, v, "UnitInRange" } end
+      end
+    end
+  end
+
+  local isPet = false
+  if not hostile and UnitIsUnit then
+    local p = UnitIsUnit(unit, "pet")
+    isPet = not issecret(p) and p == true
+  end
+
   -- Ranges are read on every check: talents (Hawk Eye) and buffs (Sniper Shot's +10 yd on your
   -- next shots) change them while you play.
   for _, sp in ipairs(spells) do
-    if (hostile and sp.harm) or (not hostile and sp.help) then
+    if ((hostile and sp.harm) or (not hostile and sp.help)) and (not sp.pet or isPet) then
       local mn, mx = sp.mn, sp.mx
-      if mx <= MAX_STEP then
+      if mx <= MAX_STEP and (detail or not meleeIn or mx ~= 0) then
         local v
-        if mn > 0 then
+        if not detail and mx > 0 then
           local key = mn * 1024 + mx
           v = shared[key]
           if v == nil then
             v = Bool(C_Spell.IsSpellInRange(sp.id, unit))
-            shared[key] = v
+            if v ~= nil then shared[key] = v end
+            if v ~= nil and unit == "target" then R.spellRange[sp.name] = v end
+          elseif mn > 0 and unit == "target" then
+            R.spellRange[sp.name] = v
           end
         else
           v = Bool(C_Spell.IsSpellInRange(sp.id, unit))
+          if v ~= nil and unit == "target" then R.spellRange[sp.name] = v end
         end
         local melee = mx == 0
         if melee then mx = MELEE end
