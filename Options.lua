@@ -41,10 +41,17 @@ local function Text(parent, size, color, serif, justify)
   return fs
 end
 
-local function Rule(parent, color, alpha)
+local function Rule(parent, color, alpha, height)
   local t = parent:CreateTexture(nil, "ARTWORK")
   t:SetColorTexture(color[1], color[2], color[3], alpha or 0.6)
-  t:SetHeight(1)
+  if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(true) end
+  if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+  local h = height or 1
+  if PixelUtil and PixelUtil.SetHeight then
+    PixelUtil.SetHeight(t, h, h)
+  else
+    t:SetHeight(h)
+  end
   return t
 end
 
@@ -166,9 +173,14 @@ local function Heading(parent, text, x, y, width)
   local h = Text(parent, 15, C.INK, true)
   h:SetPoint("TOPLEFT", x, y)
   h:SetText(text)
-  local r = Rule(parent, C.RULE, 0.55)
-  r:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -3)
-  r:SetWidth(width)
+  local r = Rule(parent, C.RULE, 0.55, 2)
+  if PixelUtil and PixelUtil.SetPoint then
+    PixelUtil.SetPoint(r, "TOPLEFT", h, "BOTTOMLEFT", 0, -3)
+    PixelUtil.SetWidth(r, width)
+  else
+    r:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -3)
+    r:SetWidth(width)
+  end
   return h
 end
 
@@ -204,8 +216,14 @@ local function Check(parent, label, key, tip)
   return cb
 end
 
+local function LightCheck(parent, label, key, tip)
+  local cb = Check(parent, label, key, tip)
+  cb.label:SetTextColor(C.LIGHT_TEXT[1], C.LIGHT_TEXT[2], C.LIGHT_TEXT[3])
+  return cb
+end
+
 -- The steppers below share one width, so their buttons line up.
-local STEPPER_W, STEPPER_VALUE_W = 290, 90
+local STEPPER_W, STEPPER_VALUE_W = 310, 90
 -- Width of a stepper's [-] value [+] part, from its first button to its last.
 local STEPPER_CTRL_W = 24 + 6 + STEPPER_VALUE_W + 6 + 24
 
@@ -311,9 +329,9 @@ local function HeightStepper(parent)
 end
 
 -- Two rows of 5, spread evenly across the right column.
-local SLOT, SLOT_COLS, SLOT_BAR_W = 40, 5, 306
+local SLOT, SLOT_COLS, SLOT_BAR_W = 38, 5, 314
 local SLOT_GAP = (SLOT_BAR_W - SLOT_COLS * SLOT) / (SLOT_COLS - 1)
-local SLOT_ROW = SLOT + 20
+local SLOT_ROW = SLOT + 26
 
 -- The spell on the cursor (dragged from the spellbook, an action bar, or a spell macro), or nil.
 local function CursorSpell()
@@ -349,7 +367,7 @@ end
 -- to swap them, right-click to clear.
 local function SlotBar(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(SLOT_BAR_W, math.ceil(ns.Priority.MAX / SLOT_COLS) * SLOT_ROW - 4)
+  f:SetSize(SLOT_BAR_W, math.ceil(ns.Priority.MAX / SLOT_COLS) * SLOT_ROW - 12)
   f.slots = {}
   local dragFrom
 
@@ -383,8 +401,8 @@ local function SlotBar(parent)
     b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b.num = Text(b, 12, C.INK, false, "CENTER")
-    b.num:SetPoint("TOP", b, "BOTTOM", 0, -2)
+    b.num = Text(b, 11, C.INK, false, "CENTER")
+    b.num:SetPoint("TOP", b, "BOTTOM", 0, -3)
     b.num:SetText(i)
 
     b:SetScript("OnReceiveDrag", function() Drop(i) end)
@@ -446,7 +464,7 @@ end
 ---------------------------------------------------------------------------
 local function Build()
   frame = CreateFrame("Frame", "RangeForeverOptions", UIParent, "BackdropTemplate")
-  frame:SetSize(720, 540)
+  frame:SetSize(720, 512)
   frame:SetPoint("CENTER", 0, 40)
   frame:SetFrameStrata("DIALOG")
   frame:SetToplevel(true)
@@ -484,32 +502,33 @@ local function Build()
   frame.controls = {}
   local function Track(c) frame.controls[#frame.controls + 1] = c; return c end
 
-  local h = Heading(page, "When", 18, -14, 310)
+  local mini = Track(LightCheck(header, "Minimap button", "minimapButton",
+    "The Range Forever button on the minimap. Hidden, open the settings with /rf."))
+  mini:SetPoint("RIGHT", header, "RIGHT", -114, 0)
+
+  local h = Heading(page, "When", 20, -14, 318)
   local friendly = Track(Check(page, "Show on friendly targets", "friendly"))
   friendly:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
   local combat = Track(Check(page, "Only in combat", "combatOnly",
     "Show the counter only while you are in combat. The cast bar still shows."))
-  combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -8)
+  combat:SetPoint("TOPLEFT", friendly, "BOTTOMLEFT", 0, -6)
 
-  h = Heading(page, "Display", 18, -114, 310)
+  h = Heading(page, "Display", 20, -120, 318)
   local colors = Track(Check(page, "Colours", "colors",
     "Blue in melee range, red in the dead zone, green for your shots, gold for your longest shot only, grey beyond. Off: a white number."))
   colors:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
   local glow = Track(Check(page, "Glow", "glow", "A soft glow behind the number, in its colour."))
   glow:SetPoint("LEFT", colors, "LEFT", 160, 0)
   local yd = Track(Check(page, "Show \"yd\"", "showYd"))
-  yd:SetPoint("TOPLEFT", colors, "BOTTOMLEFT", 0, -8)
+  yd:SetPoint("TOPLEFT", colors, "BOTTOMLEFT", 0, -6)
   local cast = Track(Check(page, "Cast bar", "castbar", "A small bar under your character while you cast or channel."))
   cast:SetPoint("LEFT", yd, "LEFT", 160, 0)
-  local mini = Track(Check(page, "Minimap button", "minimapButton",
-    "The Range Forever button on the minimap. Hidden, open the settings with /rf."))
-  mini:SetPoint("TOPLEFT", yd, "BOTTOMLEFT", 0, -8)
   local size = Track(SizeStepper(page))
-  size:SetPoint("TOPLEFT", mini, "BOTTOMLEFT", 4, -10)
+  size:SetPoint("TOPLEFT", yd, "BOTTOMLEFT", 4, -10)
 
-  h = Heading(page, "Position", 18, -282, 310)
+  h = Heading(page, "Position", 20, -274, 318)
   local place = Track(PlaceStepper(page))
-  place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -14)
+  place:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 4, -12)
   local height = Track(HeightStepper(page))
   height:SetPoint("TOPLEFT", place, "BOTTOMLEFT", 0, -8)
   place.onChange = function() height:Refresh() end
@@ -522,7 +541,7 @@ local function Build()
   reset:SetPoint("TOPRIGHT", height, "BOTTOMRIGHT", 0, -12)
 
   -- Right column: the ready icon (10 slots) and PvP (Killing blow alert)
-  h = Heading(page, "Ready icon", 362, -14, 318)
+  h = Heading(page, "Ready icon", 366, -14, 318)
   local showIcon = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
   showIcon:SetSize(24, 24)
   showIcon:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
@@ -534,11 +553,11 @@ local function Build()
   Track(showIcon)
   local note = Text(page, 11, C.INK_MUTED)
   note:SetPoint("TOPLEFT", showIcon, "BOTTOMLEFT", 2, -4)
-  note:SetWidth(310)
+  note:SetWidth(318)
   note:SetSpacing(2)
-  note:SetText("Drag up to 10 spells or spell macros here (Slot 1 comes first). Drag a slot onto another to swap; right-click to clear.")
+  note:SetText("Drag up to 10 spells or macros (Slot 1 first). Drag between slots to swap; right-click to clear.")
   local bar = Track(SlotBar(page))
-  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -14)
+  bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -12)
   local slotBtnW = (SLOT_BAR_W - 8) / 2
   local resetSlots = Button(page, "Reset slots", slotBtnW, function()
     ns.Priority:Reset()
@@ -553,15 +572,20 @@ local function Build()
   end)
   clearSlots:SetPoint("LEFT", resetSlots, "RIGHT", 8, 0)
 
-  h = Heading(page, "PvP", 362, -304, 318)
+  h = Heading(page, "PvP", 366, -274, 318)
   local kill = Track(Check(page, "Killing blow alert", "killAlert",
     "A banner under your character when you land the killing blow on an enemy player."))
-  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
+  kill:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -12)
   local killSound = Track(Check(page, "Play a sound", "killSound",
     "Ring the Northshire Abbey bell with the alert."))
-  killSound:SetPoint("LEFT", kill, "LEFT", 154, 0)
-  local testKill = Button(page, "Test", 60, function() ns.KillingBlow:Show(UnitName("player")) end)
-  testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -6)
+  killSound:SetPoint("LEFT", kill, "LEFT", 160, 0)
+  local killNote = Text(page, 11, C.INK_MUTED)
+  killNote:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 2, -6)
+  killNote:SetWidth(314)
+  killNote:SetSpacing(2)
+  killNote:SetText("Shows a \"Killing Blow!\" banner and rings the Northshire Abbey bell on enemy player killing blows.")
+  local testKill = Button(page, "Test", 80, function() ns.KillingBlow:Show(UnitName("player")) end)
+  testKill:SetPoint("TOPLEFT", kill, "BOTTOMLEFT", 4, -44)
 
   frame:SetScript("OnShow", function()
     sub:SetText(ns.arsenalActive
