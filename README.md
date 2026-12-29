@@ -27,7 +27,7 @@
 
 ## Settings
 
-**Type `/rf` to open the settings at any time, even with the minimap button hidden.** You can also right-click the minimap button, use the AddOn Compartment entry, or open **Options > AddOns > Range Forever**.
+**Type `/rf` to open the settings at any time, even with the minimap button hidden.** You can also left-click the minimap button, use the AddOn Compartment entry, or open **Options > AddOns > Range Forever**.
 
 - **When**: friendly targets and combat only.
 - **Display**: colours, glow, "yd", cast bar, minimap button and size.

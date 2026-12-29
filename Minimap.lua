@@ -1,5 +1,5 @@
--- RangeForever - Minimap button (same layout as Nemesis Forever's)
--- Left-click: unlock / lock the indicator to drag it. Right-click: settings. Drag: move the button.
+-- RangeForever - Minimap button + AddOn compartment entry
+-- Left-click: settings | Right-click: unlock / lock the indicator to drag it | Drag: move this button
 
 local ADDON, ns = ...
 
@@ -22,11 +22,12 @@ local function ShowTooltip(owner, anchor)
   GameTooltip:AddLine("Range Forever", 0.91, 0.77, 0.36)
   if ns.arsenalActive then
     GameTooltip:AddLine("Paused while Arsenal Forever is enabled", 0.85, 0.68, 0.35)
-  else
-    GameTooltip:AddLine(ns:IsUnlocked() and "Left-click: lock the indicator" or "Left-click: unlock the indicator to drag it",
+  end
+  GameTooltip:AddLine("Left-click: settings", 0.8, 0.8, 0.8)
+  if not ns.arsenalActive then
+    GameTooltip:AddLine(ns:IsUnlocked() and "Right-click: lock the indicator" or "Right-click: unlock the indicator to drag it",
       0.8, 0.8, 0.8)
   end
-  GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
   GameTooltip:AddLine("Drag: move this button", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
@@ -69,10 +70,10 @@ local function Build()
 
   button:SetScript("OnClick", function(self, btn)
     if btn == "RightButton" then
-      ns:OpenSettings()
-    else
       ns:ToggleUnlocked()
       ShowTooltip(self)
+    else
+      ns:OpenSettings()
     end
   end)
   button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", DragOnUpdate) end)
@@ -90,9 +91,9 @@ end
 
 function RangeForever_OnCompartmentClick(_, btn)
   if btn == "RightButton" then
-    ns:OpenSettings()
-  else
     ns:ToggleUnlocked()
+  else
+    ns:OpenSettings()
   end
 end
 

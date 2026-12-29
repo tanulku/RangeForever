@@ -1,4 +1,4 @@
--- RangeForever - Settings window (/rf, minimap right-click, Options > AddOns > Range Forever)
+-- RangeForever - Settings window (/rf, minimap left-click, Options > AddOns > Range Forever)
 -- Built like Nemesis Forever's: the game's metal window frame over a dark stone body, a dark
 -- header band with the logo, and an aged-parchment page holding the options. Every change is
 -- saved and applied at once.
