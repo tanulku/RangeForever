@@ -27,7 +27,7 @@ local C = {
 local CHROME_LAYOUTS = { "ButtonFrameTemplateNoPortrait", "PortraitFrameTemplateMinimizable" }
 local PARCHMENT_ATLASES = { "QuestBG-Parchment", "QuestDetailsBackgrounds", "Professions-Recipe-Background" }
 
-local frame
+local frame, unlockBtn
 
 ---------------------------------------------------------------------------
 -- Small widget helpers
@@ -494,7 +494,6 @@ local function Build()
   title:SetText("RANGE FOREVER")
   local sub = Text(header, 11, C.LIGHT_TEXT)
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-  sub:SetText("Distance to your target, always in sight.")
 
   -- Parchment page with the options
   local page = Page(frame)
@@ -517,7 +516,7 @@ local function Build()
 
   h = Heading(page, "Display", 20, -118, 318)
   local colors = Track(Check(page, "Colours", "colors",
-    "Blue in melee range, red in the dead zone, green for your shots, gold for your longest shot only, grey beyond. Off: a white number."))
+    "Blue in melee range, red in the dead zone, green in spell/shot range, gold for your longest attack only, grey beyond. Off: a white number."))
   colors:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
   local glow = Track(Check(page, "Glow", "glow", "A soft glow behind the number, in its colour."))
   glow:SetPoint("LEFT", colors, "LEFT", 160, 0)
@@ -574,6 +573,7 @@ local function Build()
     ns:ToggleUnlocked()
     self:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
   end)
+  unlockBtn = unlock
   unlock:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 348, -12)
   local reset = Button(page, "Reset position", slotBtnW, function() ns:ResetPosition() end)
   reset:SetPoint("LEFT", unlock, "RIGHT", 8, 0)
@@ -593,6 +593,12 @@ local function Build()
     for _, c in ipairs(frame.controls) do c:Refresh() end
   end)
   frame:Hide()
+end
+
+function O:RefreshUnlock()
+  if frame and unlockBtn then
+    unlockBtn:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
+  end
 end
 
 function O:Show()

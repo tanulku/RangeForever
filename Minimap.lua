@@ -11,7 +11,7 @@ local ICON = "Interface\\AddOns\\RangeForever\\Media\\minimap"
 local button
 
 local function UpdatePosition()
-  local angle = math.rad(ns.db.minimapAngle or 225)
+  local angle = math.rad(ns.db.minimapAngle or 150)
   local radius = (Minimap:GetWidth() / 2) + 6
   button:ClearAllPoints()
   button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)

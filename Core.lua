@@ -30,9 +30,10 @@ ns.DEFAULTS = {
   colors = true,        -- colour bands; off = white number
   glow = true,          -- soft coloured glow behind the number
   showYd = true,        -- "yd" after the number
-  castbar = true,       -- cast bar under the counter
+  castbar = true,       -- cast bar under your character
   minimapButton = true, -- the button on the minimap
-  icon = "longest",     -- "longest" (your longest shot) or "off"
+  minimapAngle = 150,   -- minimap button position in degrees
+  icon = "longest",     -- ready icon (Priority.lua) or "off"
   friendly = true,      -- show on friendly targets
   combatOnly = false,   -- only show the counter in combat
 }
@@ -163,6 +164,7 @@ function ns:SetUnlocked(on)
     anchor:SetBackdrop(nil)
   end
   ns.CastBar:SetUnlocked(on)
+  if ns.Options and ns.Options.RefreshUnlock then ns.Options:RefreshUnlock() end
   Print(on and "indicator unlocked: drag it, then /rf lock (or right-click / Shift+Left-click the minimap button)."
     or "indicator locked.")
 end
