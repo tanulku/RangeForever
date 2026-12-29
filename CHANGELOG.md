@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3 - Pipeline & CastBar Optimizations (2026-12-29)
+
+### Optimized
+- **Range 10 Hz Pipeline (`Range.lua`, `Priority.lua`, `Display.lua`):** Replaced per-tick `wipe()` on `shared` and `R.spellRange` with generation stamps, populated `R.spellRange` for all target spells to avoid duplicate range checks in `Priority:Pick`, and cached ready-icon picks driven by `SPELL_UPDATE_USABLE` (with a `0.5 s` fallback).
+- **Estimator & Cast Bar (`Estimator.lua`, `CastBar.lua`):** Added `fit()` convergence early-exit and a `0.5 s` post-lock re-solve throttle in `Estimator`, and throttled `CastBar` `SetValue` updates to `30 Hz` (keeping start/end snaps immediate).
+
 ## 1.1.2 - Cast Bar Fix, Cleanup & Minimap Ring (2026-12-29)
 
 ### Fixed
