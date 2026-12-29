@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 - Minimap Parity, Hardening & Performance Fixes (2026-12-29)
+
+### Changed
+- **Minimap & AddOn Compartment Parity (`Minimap.lua`, `Core.lua`):** Unified click handling (`HandleClick`) so **Left-click** opens settings and **Right-click** or **Shift+Left-click** unlocks/locks the indicator, matching the rest of the suite (with hidden-button compartment anchoring and live tooltip refresh).
+- **Settings Layering (`Options.lua`):** Moved the `/rf` settings window from `DIALOG` to `MEDIUM` strata, added `O:Hide()`, guarded `"Reset slots"` while paused under **Arsenal Forever**, and enabled `TRILINEAR` texture filtering.
+
+### Fixed & Optimized
+- **Combat & Login Guards (`Core.lua`, `Range.lua`, `Display.lua`, `CastBar.lua`, `Priority.lua`):** Guarded `SetCVar` and `HideUIPanel` during combat lockdown, deferred `UNIT_AURA` login activation cleanly, applied settings before `Display:Refresh`, and ported performance caches, scaling guards, and font fallbacks from **Arsenal Forever**.
+
 ## 1.1.0 - Remove Killing Blow Alert (2026-12-25)
 
 ### Removed
