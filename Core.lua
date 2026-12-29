@@ -79,6 +79,7 @@ local OLD_NAME_KEYS = { "hideNames", "namesGuild", "namesFriends", "namesParty",
   "hideFriendlyNames", "friendlyNamesSaved" }
 local function RestoreNameSettings()
   local function set(cvar, value)
+    if InCombatLockdown and InCombatLockdown() then return end
     if value ~= nil and GetCVar(cvar) ~= nil then pcall(SetCVar, cvar, value) end
   end
   for _, db in ipairs({ RangeForeverDB, RangeForeverCharDB }) do
@@ -203,7 +204,7 @@ local function RegisterSettings()
   open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -16)
   open:SetText("Open Range Forever settings")
   open:SetScript("OnClick", function()
-    if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+    if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
     ns.Options:Show()
   end)
   local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, canvas, "Range Forever")
@@ -257,13 +258,16 @@ frame:SetScript("OnEvent", function(_, event, arg, arg2)
         pcall(frame.RegisterEvent, frame, ev)
       end
       ns.Range:Build()
+      if ns.Range.SetActive then ns.Range:SetActive(true) end
       frame:RegisterEvent("PLAYER_TARGET_CHANGED")
       frame:RegisterEvent("PLAYER_REGEN_DISABLED")
       frame:RegisterEvent("PLAYER_REGEN_ENABLED")
       pcall(RegisterSettings)
-      ns.Display:Refresh()
       ns:ApplySettings()
+      ns.Display:Refresh()
     end
+    frame:UnregisterEvent("ADDON_LOADED")
+    frame:UnregisterEvent("PLAYER_LOGIN")
   elseif event == "PLAYER_TARGET_CHANGED" then
     ns.Display:Refresh()
   elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then

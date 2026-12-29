@@ -146,16 +146,27 @@ local function Ready(id)
     if cdEventsOk then cdEnd[id] = ends end
     return ends - GetTime() <= 0
   end
-  -- Hidden: work it out from your last cast of the spell.
+  -- Hidden: work it out from your last cast of the spell and cache cdEnd so 10 Hz ticks skip API calls.
   local t = name and castAt[name]
-  if not t then return true end
+  if not t then
+    if cdEventsOk then cdEnd[id] = 0 end
+    return true
+  end
   local len = cdLen[name]
   if not len and GetSpellBaseCooldown then
     local ms = GetSpellBaseCooldown(id)
-    if ms and not issecret(ms) then len = ms / 1000 end
+    if ms and not issecret(ms) and ms > 0 then
+      len = ms / 1000
+      if name then cdLen[name] = len end
+    end
   end
-  if not len or len <= 1.5 then return true end
-  return GetTime() - t >= len
+  if not len or len <= 1.5 then
+    if cdEventsOk then cdEnd[id] = 0 end
+    return true
+  end
+  local ends = t + len
+  if cdEventsOk then cdEnd[id] = ends end
+  return GetTime() >= ends
 end
 
 local casts = CreateFrame("Frame")
@@ -176,7 +187,10 @@ local function SyncCastEvents(on)
 end
 casts:SetScript("OnEvent", function(_, event, _, _, spellID)
   wipe(cdEnd)
-  if ns.Priority and ns.Priority.InvalidateOverrides then ns.Priority:InvalidateOverrides() end
+  if (event == "SPELLS_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM")
+    and ns.Priority and ns.Priority.InvalidateOverrides then
+    ns.Priority:InvalidateOverrides()
+  end
   if event ~= "UNIT_SPELLCAST_SUCCEEDED" then return end
   if spellID == nil or issecret(spellID) then return end
   local name = SpellName(spellID)
@@ -457,9 +471,21 @@ end
 -- Shown for a target that isn't you, if the settings allow it (friendly targets, combat only).
 local function Wanted()
   if ns.arsenalActive then return false end
-  if not UnitExists("target") or UnitIsUnit("target", "player") then return false end
-  if not ns.db.friendly and not UnitCanAttack("player", "target") then return false end
-  if ns.db.combatOnly and not (InCombatLockdown() or UnitAffectingCombat("player")) then return false end
+  local ex = UnitExists("target")
+  if issecret(ex) or not ex then return false end
+  local isSelf = UnitIsUnit("target", "player")
+  if not issecret(isSelf) and isSelf then return false end
+  if not ns.db.friendly then
+    local atk = UnitCanAttack("player", "target")
+    if issecret(atk) or not atk then return false end
+  end
+  if ns.db.combatOnly then
+    local inC = InCombatLockdown()
+    if not inC then
+      local ac = UnitAffectingCombat("player")
+      if issecret(ac) or not ac then return false end
+    end
+  end
   return true
 end
 
@@ -484,10 +510,11 @@ function D:ApplySettings()
     return
   end
   if not frame then Build() end
-  SyncCastEvents(true)
+  SyncCastEvents(ns.db and ns.db.icon ~= "off")
   SyncPlateEvents()
   frame:SetScale(ns.db.scale)
-  for _, f in ipairs(counters) do f.unit:SetShown(ns.db.showYd and f.text:GetText() ~= "?") end
+  local showYd = ns.db.showYd and not noData and shownText ~= "?"
+  for _, f in ipairs(counters) do f.unit:SetShown(showYd) end
   Pin()
   self:UpdateVisibility()
 end

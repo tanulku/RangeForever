@@ -188,7 +188,7 @@ local function Button(parent, text, w, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w, 22)
   b:SetText(text)
-  b:SetScript("OnClick", onClick)
+  if onClick then b:SetScript("OnClick", onClick) end
   return b
 end
 
@@ -352,7 +352,9 @@ local function CursorSpell()
   if type(c) == "number" then return c end
   if type(a) == "number" and C_SpellBook and C_SpellBook.GetSpellBookItemInfo then
     local item = C_SpellBook.GetSpellBookItemInfo(a, Enum.SpellBookSpellBank.Player)
-    if item and item.spellID then return item.spellID end
+    if item and item.spellID and type(item.spellID) == "number" and not (issecretvalue and issecretvalue(item.spellID)) then
+      return item.spellID
+    end
   end
   if type(b) == "number" then return b end
 end
@@ -464,7 +466,9 @@ local function Build()
   frame = CreateFrame("Frame", "RangeForeverOptions", UIParent, "BackdropTemplate")
   frame:SetSize(720, 476)
   frame:SetPoint("CENTER", 0, 40)
-  frame:SetFrameStrata("DIALOG")
+  -- Same strata as Blizzard's Bags/Spellbook (MEDIUM) with SetToplevel(true)
+  -- so dragging spells into priority slots works cleanly.
+  frame:SetFrameStrata("MEDIUM")
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -482,7 +486,7 @@ local function Build()
   header:SetPoint("TOPRIGHT", -inset.side, -inset.top)
   header:SetHeight(58)
   local logo = header:CreateTexture(nil, "ARTWORK")
-  logo:SetTexture("Interface\\AddOns\\RangeForever\\Media\\minimap")
+  logo:SetTexture("Interface\\AddOns\\RangeForever\\Media\\minimap", "CLAMP", "CLAMP", "TRILINEAR")
   logo:SetSize(44, 44)
   logo:SetPoint("LEFT", 10, 0)
   local title = Text(header, 22, C.LIGHT_TITLE, true)
@@ -544,6 +548,10 @@ local function Build()
   bar:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 2, -12)
   local slotBtnW = (SLOT_BAR_W - 8) / 2
   local resetSlots = Button(page, "Reset slots", slotBtnW, function()
+    if ns.arsenalActive then
+      ns.Print("Paused while Arsenal Forever is enabled — manage priority slots in /af instead.")
+      return
+    end
     ns.Priority:Reset()
     RangeForeverCharDB.slotsTouched = nil
     bar:Refresh()
@@ -579,6 +587,8 @@ local function Build()
     sub:SetText(ns.arsenalActive
       and "Paused while Arsenal Forever is enabled — disable one to avoid duplicates."
       or "Distance to your target, always in sight.")
+    resetSlots:SetEnabled(not ns.arsenalActive)
+    resetSlots:SetAlpha(ns.arsenalActive and 0.45 or 1)
     unlock:SetText(ns:IsUnlocked() and "Lock indicator" or "Unlock to move")
     for _, c in ipairs(frame.controls) do c:Refresh() end
   end)
@@ -589,6 +599,11 @@ function O:Show()
   if not ns.db then return end
   if not frame then Build() end
   frame:Show()
+  if frame.Raise then frame:Raise() end
+end
+
+function O:Hide()
+  if frame then frame:Hide() end
 end
 
 function O:Toggle()
