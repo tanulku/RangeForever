@@ -163,7 +163,7 @@ function ns:SetUnlocked(on)
     anchor:SetBackdrop(nil)
   end
   ns.CastBar:SetUnlocked(on)
-  Print(on and "indicator unlocked: drag it, then /rf lock (or right-click the minimap button)."
+  Print(on and "indicator unlocked: drag it, then /rf lock (or right-click / Shift+Left-click the minimap button)."
     or "indicator locked.")
 end
 

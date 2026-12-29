@@ -1,5 +1,5 @@
 -- RangeForever - Minimap button + AddOn compartment entry
--- Left-click: settings | Right-click: unlock / lock the indicator to drag it | Drag: move this button
+-- Left-click: settings | Right-click / Shift+Left-click: unlock / lock the indicator | Drag: move this button
 
 local ADDON, ns = ...
 
@@ -25,11 +25,25 @@ local function ShowTooltip(owner, anchor)
   end
   GameTooltip:AddLine("Left-click: settings", 0.8, 0.8, 0.8)
   if not ns.arsenalActive then
-    GameTooltip:AddLine(ns:IsUnlocked() and "Right-click: lock the indicator" or "Right-click: unlock the indicator to drag it",
+    GameTooltip:AddLine(ns:IsUnlocked()
+      and "Right-click / Shift+Left-click: lock the indicator"
+      or "Right-click / Shift+Left-click: unlock the indicator",
       0.8, 0.8, 0.8)
   end
   GameTooltip:AddLine("Drag: move this button", 0.6, 0.6, 0.6)
   GameTooltip:Show()
+end
+
+local function HandleClick(self, btn)
+  local shift = IsShiftKeyDown and IsShiftKeyDown()
+  if btn == "RightButton" or shift then
+    ns:ToggleUnlocked()
+    if self and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then
+      ShowTooltip(self)
+    end
+  else
+    ns:OpenSettings()
+  end
 end
 
 local function DragOnUpdate()
@@ -68,14 +82,7 @@ local function Build()
   border:SetPoint("TOPLEFT")
   border:SetVertexColor(0.91, 0.77, 0.36, 1)
 
-  button:SetScript("OnClick", function(self, btn)
-    if btn == "RightButton" then
-      ns:ToggleUnlocked()
-      ShowTooltip(self)
-    else
-      ns:OpenSettings()
-    end
-  end)
+  button:SetScript("OnClick", HandleClick)
   button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", DragOnUpdate) end)
   button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   button:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
@@ -90,11 +97,7 @@ function MM:Init()
 end
 
 function RangeForever_OnCompartmentClick(_, btn)
-  if btn == "RightButton" then
-    ns:ToggleUnlocked()
-  else
-    ns:OpenSettings()
-  end
+  HandleClick((button and button:IsShown()) and button or Minimap, btn)
 end
 
 function RangeForever_OnCompartmentEnter(_, menuButton)
