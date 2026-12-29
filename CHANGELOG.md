@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2 - Cast Bar Fix, Cleanup & Minimap Ring (2026-12-29)
+
+### Fixed
+- **Cast Bar Shift+Drag (`CastBar.lua`):** Forward-declared `eventsOn` so `MODIFIER_STATE_CHANGED` registers reliably for Shift+Drag mid-cast.
+
+### Changed & Cleaned Up
+- **Minimap Ring & Options (`Core.lua`, `Minimap.lua`, `Options.lua`):** Added default `minimapAngle = 150` to sit collision-free across the Forever addon ring, added `O:RefreshUnlock()`, removed duplicate subtitle setup, and updated stale comments and tooltip text.
+- **Module Parity & Hygiene (`Estimator.lua`, `Display.lua`, `Range.lua`, `Priority.lua`):** Normalized `Estimator.lua` to LF and synced 1:1 with **Arsenal Forever** (scratch reuse, `dx * dx`, removed dead `aRate`/`anchor`), removed unused helpers/parameters, normalized tracked file modes to `100644`, and upgraded CI to `actions/checkout@v5`.
+
 ## 1.1.1 - Minimap Parity, Hardening & Performance Fixes (2026-12-29)
 
 ### Changed
