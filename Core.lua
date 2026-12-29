@@ -4,7 +4,7 @@ local ADDON, ns = ...
 _G.RangeForever = ns
 
 local function Print(...)
-  print("|cffe7c45bRange Forever|r:", ...)
+  print("|cffd93a3aRange|r |cffe7c45bForever|r:", ...)
 end
 ns.Print = Print
 
@@ -260,7 +260,6 @@ frame:SetScript("OnEvent", function(_, event, arg, arg2)
         pcall(frame.RegisterEvent, frame, ev)
       end
       ns.Range:Build()
-      if ns.Range.SetActive then ns.Range:SetActive(true) end
       frame:RegisterEvent("PLAYER_TARGET_CHANGED")
       frame:RegisterEvent("PLAYER_REGEN_DISABLED")
       frame:RegisterEvent("PLAYER_REGEN_ENABLED")

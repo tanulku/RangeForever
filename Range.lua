@@ -50,6 +50,7 @@ local nilStepHostile
 local nilSteps = {}
 
 local auraFrame
+local auraActive = false
 if CreateFrame then
   auraFrame = CreateFrame("Frame")
   if auraFrame and auraFrame.SetScript then
@@ -58,8 +59,12 @@ if CreateFrame then
 end
 
 function R:SetActive(on)
+  on = on and true or false
+  if on == auraActive then return end
+  auraActive = on
   if not auraFrame then return end
   if on then
+    rangesDirty = true
     if auraFrame.RegisterUnitEvent then pcall(auraFrame.RegisterUnitEvent, auraFrame, "UNIT_AURA", "player") end
   else
     if auraFrame.UnregisterAllEvents then auraFrame:UnregisterAllEvents() end

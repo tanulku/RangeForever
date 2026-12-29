@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.4 - Ticker Display, Color Consistency & CI (2026-12-29)
+
+### Optimized
+- **Display & Aura Gating (`Display.lua`, `Range.lua`, `Core.lua`):** Converted `Display.lua` from a continuous per-frame `OnUpdate` to a `0.1 s` `C_Timer.NewTicker` + glide-only `OnUpdate`, gated `Range.lua` `UNIT_AURA("player")` via idempotent `SetActive(on)` driven by Display visibility, and cached `marker:IsShown()` once per `Pin()`.
+
+### Changed & Tooling
+- **Title Color (`RangeForever.toc`, `Core.lua`):** Standardized addon title and chat prefix to red + Forever gold (`|cffd93a3aRange|r |cffe7c45bForever|r`).
+- **CI & Tests (`.luacheckrc`, `.github/workflows/ci.yml`, `tests/run.lua`, `.pkgmeta`):** Added `luacheck` CI, standalone unit tests wired into CI, and updated `.pkgmeta` ignores.
+
 ## 1.1.3 - Pipeline & CastBar Optimizations (2026-12-29)
 
 ### Optimized

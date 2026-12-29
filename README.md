@@ -2,7 +2,7 @@
 
 **The distance to your target, as a live number above your character or your target's nameplate. Made for WoW Forever.**
 
-> **Release `1.1.3`:** Focused standalone range toolset with curated ready-icon defaults for all 9 classes. If **Arsenal Forever** is also enabled, Range Forever prints a one-time reminder and pauses its counter and cast bar automatically to avoid duplicates (with completely separate files, SavedVariables, frames, and slash commands). Looking for **Killing Blow Alert** and **Low-Health Execute Marker**? Those live in **Last Hit Forever** (and **Arsenal Forever**). Looking for Fast Loot, Mount Trinket Swap, Item Lock, or the Floating World Crystal? Those live in **Arsenal Forever** (and the crystal/gathering bundle in **Spot Forever**).
+> **Release `1.1.4`:** Focused standalone range toolset with curated ready-icon defaults for all 9 classes. If **Arsenal Forever** is also enabled, Range Forever prints a one-time reminder and pauses its counter and cast bar automatically to avoid duplicates (with completely separate files, SavedVariables, frames, and slash commands). Looking for **Killing Blow Alert** and **Low-Health Execute Marker**? Those live in **Last Hit Forever** (and **Arsenal Forever**). Looking for Fast Loot, Mount Trinket Swap, Item Lock, or the Floating World Crystal? Those live in **Arsenal Forever** (and the crystal/gathering bundle in **Spot Forever**).
 
 ## Features
 

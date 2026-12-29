@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: |cffe7c45bRange|r Forever
+## Title: |cffd93a3aRange|r |cffe7c45bForever|r
 ## Notes: Range tools for WoW Forever. Type |cffffd100/rf|r to open the settings.
 ## Author: tanulku
 ## Version: @project-version@
