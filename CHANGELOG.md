@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.5 - Class Defaults Fix & CI (2026-12-30)
+
+### Fixed
+- **Default Priority Slots (`Priority.lua`):** `UnitClass` now reads the player's class token correctly (the previous `UnitClass and UnitClass("player")` form dropped the second return value), so auto-populated ready-icon slots use the Hunter range+melee defaults and `CLASS_DEFAULTS` again instead of falling back to generic ability scanning.
+
+### Tooling
+- **CI (`.luacheckrc` + cleanup):** Luacheck CI is green — declared missing WoW globals, moved `SlashCmdList`/`StaticPopupDialogs` to writable globals, and removed unused/shadowed locals with no behavior change.
+
 ## 1.1.4 - Ticker Display, Color Consistency & CI (2026-12-29)
 
 ### Optimized
